@@ -33,22 +33,32 @@ def _pools(n=500, seed=0):
 
 def test_injection_ordered_and_replayed():
     pools, scores = _pools()
-    tpl = Template.load("templates/T02_pass_the_hash.yaml")
-    spec = ChainSpec(tpl, start_time=86400, gap_hours=48, signal_pct=70,
-                     users=["U7@D", "U8@D"], hosts=["C10", "C11", "C12"], seed=1)
-    ev, meta = inject_chain(spec, pools, scores, user_time_profile(pools["auth"], "U1@D"), allow_drafts=True)
+    tpl = Template.load("templates/AF_conti_ransomware.yaml")
+    spec = ChainSpec(tpl, start_time=86400, gap_hours=48, signal_pct=70, length=5,
+                     users=["U7@D", "U8@D"], hosts=["C10", "C11", "C12", "C13"], seed=1)
+    ev, meta = inject_chain(spec, pools, scores, user_time_profile(pools["auth"], "U1@D"))
     ts = [l["t"] for l in meta["links"]]
-    assert ts == sorted(ts) and meta["length"] == len(tpl.steps) == len(ev)
+    assert ts == sorted(ts) and meta["length"] == 5 == len(ev)
+    assert all(l["source"].startswith("attack-flow:") for l in meta["links"])
     # replayed auth links keep real field values
     assert set(ev.loc[ev["kind"] == "auth", "auth_type"]) <= {"NTLM", "Kerberos"}
 
 
 def test_drafts_refused():
     pools, scores = _pools()
-    tpl = Template.load("templates/T01_valid_accounts_smb_collection.yaml")
+    tpl = Template("X", "draft", [{"technique": "T1078", "event_kind": "auth", "source": "TODO"}])
     spec = ChainSpec(tpl, 0, 24, 70, ["U7@D"], ["C10", "C11"], seed=0)
     try:
         inject_chain(spec, pools, scores, np.ones(168) / 168)
         assert False
     except ValueError:
         pass
+
+
+def test_library_consistent():
+    import yaml
+    lib = yaml.safe_load(open("templates/library.yaml"))
+    assert 8 <= len(lib["core"]) <= 12 and set(lib["held_out_test_only"]) <= set(lib["core"])
+    for tid in lib["core"]:
+        tpl = Template.load(f"templates/{tid}.yaml")
+        assert tpl.verified and len(tpl.steps) >= 4

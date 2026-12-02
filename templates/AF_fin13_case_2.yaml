@@ -1,0 +1,58 @@
+id: AF_fin13_case_2
+name: FIN13 Case 2 (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/FIN13 Case 2.afb
+  reports:
+  - https://www.mandiant.com/resources/blog/fin13-cybercriminal-mexico
+  - https://f.hubspotusercontent30.net/hubfs/8776530/Sygnia-%20Elephant%20Beetle_Jan2022.pdf
+  - https://www.netwitness.com/wp-content/uploads/FIN13-Elephant-Beetle-NetWitness.pdf
+steps:
+- technique: T1003.001
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: LSASS Memory
+  source: attack-flow:corpus/FIN13 Case 2.afb#482cf545-fe5c-4a0b-b56d-bcf5aa522006
+  technique_name: LSASS Memory
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/FIN13 Case 2.afb#a6fcee5f-d0e7-4669-8513-e0c4e3ecc058
+  technique_name: Valid Accounts
+- technique: T1005
+  event_kind: proc
+  lanl_semantics: data from local system
+  flow_action: Data From Local System
+  source: attack-flow:corpus/FIN13 Case 2.afb#b36be7d2-2b70-44eb-abbe-9b2dd668bdad
+  technique_name: Data from Local System
+- technique: T1021
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Services
+  source: attack-flow:corpus/FIN13 Case 2.afb#f23801cb-d434-4e33-a02b-aeccbe51329f
+  technique_name: Remote Services
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/FIN13 Case 2.afb#4d2a4ed1-fb36-4bfc-8163-0a92e8f64fb9
+  technique_name: Valid Accounts
+- technique: T1041
+  event_kind: flow
+  lanl_semantics: exfiltration over C2 channel
+  flow_action: Exfiltration Over C2 Channel
+  source: attack-flow:corpus/FIN13 Case 2.afb#08bd0251-2db7-4ea0-854d-7a320c98ae6a
+  technique_name: Exfiltration Over C2 Channel
+group_refs:
+- id: G1055
+  name: VOID MANTICORE
+  coverage: 1.0
+- id: G1030
+  name: Agrius
+  coverage: 1.0
+- id: G0102
+  name: Wizard Spider
+  coverage: 1.0
+attack_version: '20.1'

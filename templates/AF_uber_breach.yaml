@@ -1,0 +1,41 @@
+id: AF_uber_breach
+name: Uber Breach (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Uber Breach.afb
+  reports:
+  - https://www.nytimes.com/2022/09/15/technology/uber-hacking-breach.html
+  - https://www.cyberark.com/resources/blog/unpacking-the-uber-breach
+  - https://www.uber.com/newsroom/security-update/
+  - https://blog.gitguardian.com/uber-breach-2022/
+steps:
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/Uber Breach.afb#95926e82-a770-4752-b6ff-cfcd3451a92f
+  technique_name: Valid Accounts
+- technique: T1135
+  event_kind: flow
+  lanl_semantics: network share discovery (SMB fan-out)
+  flow_action: Network Share Discovery
+  source: attack-flow:corpus/Uber Breach.afb#6177c027-6e9b-4fa5-9f4a-78390af7767d
+  technique_name: Network Share Discovery
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/Uber Breach.afb#d1b3bb69-a9e5-4f7e-9926-66eb7bd951db
+  technique_name: Valid Accounts
+group_refs:
+- id: G1051
+  name: Medusa Group
+  coverage: 1.0
+- id: G1043
+  name: BlackByte
+  coverage: 1.0
+- id: G1032
+  name: INC Ransom
+  coverage: 1.0
+attack_version: '20.1'

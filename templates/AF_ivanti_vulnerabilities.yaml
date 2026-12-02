@@ -1,0 +1,38 @@
+id: AF_ivanti_vulnerabilities
+name: Ivanti Vulnerabilities (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Ivanti Vulnerabilities.afb
+  reports:
+  - https://www.volexity.com/blog/2024/01/10/active-exploitation-of-two-zero-day-vulnerabilities-in-ivanti-connect-secure-vpn/
+steps:
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/Ivanti Vulnerabilities.afb#12d166be-c90d-4228-8b93-70ba5426da87
+  technique_name: Remote Desktop Protocol
+- technique: T1003.003
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: NTDS
+  source: attack-flow:corpus/Ivanti Vulnerabilities.afb#55140b59-4167-4410-9269-12be8042d591
+  technique_name: NTDS
+- technique: T1560.001
+  event_kind: proc
+  lanl_semantics: archive collected data
+  flow_action: Archive via Utility
+  source: attack-flow:corpus/Ivanti Vulnerabilities.afb#9bd0a0d1-d4fe-47b5-931b-3158c7878bff
+  technique_name: Archive via Utility
+group_refs:
+- id: G1055
+  name: VOID MANTICORE
+  coverage: 1.0
+- id: G1054
+  name: MirrorFace
+  coverage: 1.0
+- id: G1048
+  name: UNC3886
+  coverage: 1.0
+attack_version: '20.1'

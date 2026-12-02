@@ -1,0 +1,30 @@
+attack_version: '20.1'
+selection_seed: 0
+selection_rule: 'lateral/credential step >= 1, length >= 4, event kinds >= 2; rank
+  by #auth, length'
+core:
+- AF_gootloader
+- AF_cisa_iranian_apt
+- AF_fin13_case_1
+- AF_conti_ransomware
+- AF_black_basta_ransomware
+- AF_dfir_bumblebee_round_2
+- AF_fin13_case_2
+- AF_oceanlotus
+- AF_mitre_nerve
+- AF_turla_snake_emulation_plan
+- AF_solarwinds
+- AF_cobalt_kitty_campaign
+held_out_test_only:
+- AF_fin13_case_2
+- AF_mitre_nerve
+- AF_oceanlotus
+reserve:
+- AF_conti_cisa_alert
+- AF_ivanti_vulnerabilities
+- AF_notpetya
+- AF_revil
+- AF_shamoon
+- AF_target_breach
+- AF_turla_carbon_emulation_plan
+- AF_uber_breach

@@ -1,0 +1,89 @@
+id: AF_turla_snake_emulation_plan
+name: Turla - Snake Emulation Plan (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Turla - Snake Emulation Plan.afb
+  reports:
+  - https://github.com/attackevals/turla/tree/main/Emulation_Plan/Snake_Scenario
+  - https://attack.mitre.org/groups/G0010/
+  - https://www.justice.gov/usao-edny/pr/justice-department-announces-court-authorized-disruption-snake-malware-network
+  - https://attack.mitre.org/software/S0395/
+steps:
+- technique: T1057
+  event_kind: proc
+  lanl_semantics: process discovery
+  flow_action: Process Discovery
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#9472416a-c291-41c2-aa08-a5dc9cbe895a
+  technique_name: Process Discovery
+- technique: T1082
+  event_kind: proc
+  lanl_semantics: system information discovery
+  flow_action: System Information Discovery
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#b0fffcb9-7537-4ad2-a642-63f6cf534075
+  technique_name: System Information Discovery
+- technique: T1057
+  event_kind: proc
+  lanl_semantics: process discovery
+  flow_action: Process Discovery
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#278c79e2-a197-418c-961d-7631d60e4d47
+  technique_name: Process Discovery
+- technique: T1087.002
+  event_kind: proc
+  lanl_semantics: account discovery
+  flow_action: Domain Account
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#d3e83de9-3f9a-45a3-8c74-1f94c0d40241
+  technique_name: Domain Account
+- technique: T1057
+  event_kind: proc
+  lanl_semantics: process discovery
+  flow_action: Process Discovery
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#1d2fc82e-24b2-42b4-8b15-e75430d3acb1
+  technique_name: Process Discovery
+- technique: T1078.002
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Domain Accounts
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#f270da33-44b0-4242-8b69-1437e2e21d96
+  technique_name: Domain Accounts
+- technique: T1569.002
+  event_kind: proc
+  lanl_semantics: service execution
+  flow_action: Service Execution
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#b9415db9-cb20-4b4b-a0ac-ff11a958b595
+  technique_name: Service Execution
+- technique: T1069.002
+  event_kind: proc
+  lanl_semantics: permission group discovery
+  flow_action: Domain Groups
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#bc95004a-807f-41e4-b424-8a7bedbce2de
+  technique_name: Domain Groups
+- technique: T1087.002
+  event_kind: proc
+  lanl_semantics: account discovery
+  flow_action: Domain Account
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#cc73320b-8caa-4a11-a6ee-4bcca28261c8
+  technique_name: Domain Account
+- technique: T1018
+  event_kind: flow
+  lanl_semantics: remote system discovery (DNS / fan-out)
+  flow_action: Remote System Discovery
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#85dad73b-2b21-4daa-aa0c-f2d5438d9412
+  technique_name: Remote System Discovery
+- technique: T1003.001
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: LSASS Memory
+  source: attack-flow:corpus/Turla - Snake Emulation Plan.afb#c333176c-9200-422c-a861-a88afed0cddf
+  technique_name: LSASS Memory
+group_refs:
+- id: G1051
+  name: Medusa Group
+  coverage: 1.0
+- id: G0004
+  name: Ke3chang
+  coverage: 1.0
+- id: G0114
+  name: Chimera
+  coverage: 0.88
+attack_version: '20.1'

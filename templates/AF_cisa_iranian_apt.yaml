@@ -1,0 +1,92 @@
+id: AF_cisa_iranian_apt
+name: CISA Iranian APT (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/CISA Iranian APT.afb
+  reports:
+  - https://www.cisa.gov/uscert/ncas/alerts/aa22-320a
+steps:
+- technique: T1136.001
+  event_kind: auth
+  lanl_semantics: first logon of a new account (privilege_change)
+  flow_action: Local Account
+  source: attack-flow:corpus/CISA Iranian APT.afb#857eaaa1-d168-417a-8446-fe6e80095490
+  technique_name: Local Account
+- technique: T1016.001
+  event_kind: proc
+  lanl_semantics: network configuration discovery
+  flow_action: Internet Connection Discovery
+  source: attack-flow:corpus/CISA Iranian APT.afb#69978025-0b45-44ae-8a3e-1730d7d93d07
+  technique_name: Internet Connection Discovery
+- technique: T1053.005
+  event_kind: proc
+  lanl_semantics: scheduled task
+  flow_action: Scheduled Task
+  source: attack-flow:corpus/CISA Iranian APT.afb#de68b787-80bb-424d-8d70-32b0cec8c94f
+  technique_name: Scheduled Task
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/CISA Iranian APT.afb#f8daeaa9-22f9-4601-96f9-ef3426c4630b
+  technique_name: Remote Desktop Protocol
+- technique: T1078.001
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Default Accounts
+  source: attack-flow:corpus/CISA Iranian APT.afb#57e36a89-fa92-470c-9d78-a90d8bd938a7
+  technique_name: Default Accounts
+- technique: T1136.002
+  event_kind: auth
+  lanl_semantics: first logon of a new account (privilege_change)
+  flow_action: Domain Account
+  source: attack-flow:corpus/CISA Iranian APT.afb#d8ba9c2f-c6a6-4950-8cb3-d2d84c97859f
+  technique_name: Domain Account
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/CISA Iranian APT.afb#52069465-600c-487a-8185-e809ed74588b
+  technique_name: Remote Desktop Protocol
+- technique: T1570
+  event_kind: flow
+  lanl_semantics: lateral tool transfer (SMB)
+  flow_action: Lateral Tool Transfer
+  source: attack-flow:corpus/CISA Iranian APT.afb#ee829570-2ca7-4948-a3de-a667f81fa2f5
+  technique_name: Lateral Tool Transfer
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/CISA Iranian APT.afb#7e2175b8-63f8-4934-82cf-394390accd82
+  technique_name: Remote Desktop Protocol
+- technique: T1018
+  event_kind: flow
+  lanl_semantics: remote system discovery (DNS / fan-out)
+  flow_action: Remote System Discovery
+  source: attack-flow:corpus/CISA Iranian APT.afb#45e8b0a1-83a5-41dc-8186-7d6d4c8a7c0a
+  technique_name: Remote System Discovery
+- technique: T1098
+  event_kind: auth
+  lanl_semantics: account manipulation (privilege_change)
+  flow_action: Account Manipulation
+  source: attack-flow:corpus/CISA Iranian APT.afb#792aaa39-bd97-4206-b088-2c29e5119da6
+  technique_name: Account Manipulation
+- technique: T1003.001
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: LSASS Memory
+  source: attack-flow:corpus/CISA Iranian APT.afb#99406b0d-2c64-4f78-a80b-f50898876197
+  technique_name: LSASS Memory
+group_refs:
+- id: G0096
+  name: APT41
+  coverage: 1.0
+- id: G0059
+  name: Magic Hound
+  coverage: 1.0
+- id: G1043
+  name: BlackByte
+  coverage: 0.89
+attack_version: '20.1'

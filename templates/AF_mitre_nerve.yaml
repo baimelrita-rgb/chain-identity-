@@ -1,0 +1,44 @@
+id: AF_mitre_nerve
+name: MITRE NERVE (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/MITRE NERVE.afb
+  reports:
+  - https://medium.com/mitre-engenuity/technical-deep-dive-understanding-the-anatomy-of-a-cyber-intrusion-080bddc679f3
+steps:
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/MITRE NERVE.afb#926e83ad-ed25-4e6b-a674-69c057928e7f
+  technique_name: Valid Accounts
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/MITRE NERVE.afb#f5d7cebf-6d82-497b-9961-a508d0c2b7b4
+  technique_name: Remote Desktop Protocol
+- technique: T1005
+  event_kind: proc
+  lanl_semantics: data from local system
+  flow_action: Data from Local System
+  source: attack-flow:corpus/MITRE NERVE.afb#ca65fb33-f9cc-4f6e-80bb-25f85a545934
+  technique_name: Data from Local System
+- technique: T1041
+  event_kind: flow
+  lanl_semantics: exfiltration over C2 channel
+  flow_action: Exfiltration Over C2 Channel
+  source: attack-flow:corpus/MITRE NERVE.afb#418c0c2f-f15f-4d3d-8cd9-4db7728b50c5
+  technique_name: Exfiltration Over C2 Channel
+group_refs:
+- id: G1055
+  name: VOID MANTICORE
+  coverage: 1.0
+- id: G1030
+  name: Agrius
+  coverage: 1.0
+- id: G0102
+  name: Wizard Spider
+  coverage: 1.0
+attack_version: '20.1'

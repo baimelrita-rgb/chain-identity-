@@ -6,7 +6,8 @@ Principles enforced here:
   * Timing: hour-of-day and weekday are sampled from the chosen user's own activity profile.
   * Signal strength: the donor event is chosen so that its point-detector score lies at the requested
     percentile of the normal score distribution (sub-threshold by construction).
-  * Templates must be verified (every step sourced) unless ``allow_drafts`` is set.
+  * Templates must be 'derived' (auto-projected from a CTID Attack Flow, every step sourced) or 'verified'
+    (derived + human-checked); hand-written 'draft' templates are refused unless ``allow_drafts`` is set.
 """
 from __future__ import annotations
 
@@ -36,7 +37,29 @@ class Template:
 
     @property
     def verified(self) -> bool:
-        return self.status == "verified" and all(s.get("source") not in (None, "TODO") for s in self.steps)
+        return self.status in ("derived", "verified") and all(
+            s.get("source") not in (None, "TODO") for s in self.steps)
+
+    def window(self, length: int, rng: np.random.Generator) -> list[dict]:
+        """A contiguous sub-sequence of ``length`` steps (keeps the documented order)."""
+        if length > len(self.steps):
+            raise ValueError(f"template {self.id} has {len(self.steps)} steps < {length}")
+        start = int(rng.integers(0, len(self.steps) - length + 1))
+        return self.steps[start:start + length]
+
+
+# How a technique re-attributes the replayed event, when the template gives no explicit constraints.
+#   move: the event goes from the current host to a new host (lateral movement)
+#   switch_user: the chain continues under another identity (credential use / privilege change)
+ROLE = {
+    "T1021": {"move"}, "T1570": {"move"},
+    "T1550": {"move", "switch_user"}, "T1558": {"switch_user"},
+    "T1136": {"switch_user"}, "T1098": {"switch_user"}, "T1484": {"switch_user"},
+}
+
+
+def default_constraints(technique: str) -> set[str]:
+    return ROLE.get(technique.split(".")[0], set())
 
 
 @dataclass
@@ -49,6 +72,7 @@ class ChainSpec:
     hosts: list[str]
     seed: int
     is_decoy: bool = False
+    length: int | None = None          # None = full template
     chain_id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
 
@@ -84,40 +108,41 @@ def inject_chain(spec: ChainSpec, pools: dict[str, pd.DataFrame], scores: dict[s
     if not (spec.template.verified or allow_drafts):
         raise ValueError(f"template {spec.template.id} is not verified (missing sources)")
     rng = np.random.default_rng(spec.seed)
-    steps = spec.template.steps
+    steps = spec.template.window(spec.length or len(spec.template.steps), rng)
     if spec.is_decoy:  # partial chain that never completes
         steps = steps[: max(1, int(rng.integers(1, len(steps))))]
     rows, links = [], []
     t = spec.start_time
+    users, hosts = iter(spec.users[1:]), iter(spec.hosts[1:])
     cur_user, cur_host = spec.users[0], spec.hosts[0]
-    host_iter = iter(spec.hosts[1:])
     for i, step in enumerate(steps):
         kind = step["event_kind"]
+        roles = default_constraints(step["technique"]) | set(step.get("constraints", {}).get("roles", []))
         ev = pick_donor(pools[kind], scores[kind], spec.signal_pct, rng)
-        c = step.get("constraints", {})
-        new_host = next(host_iter, cur_host) if c.get("dst") == "new_host" else cur_host
-        user = spec.users[min(1, len(spec.users) - 1)] if c.get("user") == "second_user" else cur_user
+        user = next(users, cur_user) if "switch_user" in roles else cur_user
+        dst = next(hosts, cur_host) if "move" in roles else cur_host
         if kind == "auth":
             ev["src_user"] = ev["dst_user"] = user
-            ev["src_host"], ev["dst_host"] = cur_host, new_host
+            ev["src_host"], ev["dst_host"] = cur_host, dst
         elif kind == "proc":
             ev["user"], ev["host"] = user, cur_host
         elif kind == "flow":
             ev["src_host"] = cur_host
-            if "dst" in c and c["dst"] == "new_host":
-                ev["dst_host"] = new_host
+            if "move" in roles:
+                ev["dst_host"] = dst
         ev["time"] = sample_time_near(t, profile, rng)
         ev["kind"] = kind
         ev["event_id"] = f"{spec.chain_id}-{i}"
         rows.append(ev)
         links.append({"idx": i, "event_id": ev["event_id"], "t": int(ev["time"]),
-                      "technique_id": step["technique"], "kind": kind})
-        cur_user, cur_host = user, new_host
+                      "technique_id": step["technique"], "kind": kind,
+                      "user": user, "src": cur_host, "dst": dst, "source": step.get("source")})
+        cur_user, cur_host = user, dst
         t = int(ev["time"] + spec.gap_hours * HOUR * rng.uniform(0.5, 1.5))
     # sampling around the target can reorder links when gaps are short: enforce order
     links.sort(key=lambda l: l["t"])
     meta = {"chain_id": spec.chain_id, "template_id": spec.template.id, "seed": spec.seed,
             "length": len(links), "gap_hours": spec.gap_hours, "signal_pct": spec.signal_pct,
-            "n_users": len(set(spec.users)), "n_hosts": len(set(spec.hosts)),
+            "n_users": len({l["user"] for l in links}), "n_hosts": len({l["src"] for l in links} | {l["dst"] for l in links}),
             "is_decoy": spec.is_decoy, "links": links}
     return pd.DataFrame(rows), meta

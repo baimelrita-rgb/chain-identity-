@@ -1,0 +1,89 @@
+id: AF_turla_carbon_emulation_plan
+name: Turla - Carbon Emulation Plan (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Turla - Carbon Emulation Plan.afb
+  reports:
+  - https://github.com/attackevals/turla/tree/main/Emulation_Plan/Carbon_Scenario
+  - https://attack.mitre.org/software/S0335/
+  - https://attack.mitre.org/groups/G0010/
+  - https://www.justice.gov/usao-edny/pr/justice-department-announces-court-authorized-disruption-snake-malware-network
+steps:
+- technique: T1057
+  event_kind: proc
+  lanl_semantics: process discovery
+  flow_action: Process Discovery
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#582da220-1362-4c1b-ac1e-8edac4e3a7ca
+  technique_name: Process Discovery
+- technique: T1087.001
+  event_kind: proc
+  lanl_semantics: account discovery
+  flow_action: Local Account
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#c357365c-fe30-49dd-8da6-de60ccb7724e
+  technique_name: Local Account
+- technique: T1083
+  event_kind: proc
+  lanl_semantics: file and directory discovery
+  flow_action: File and Directory Discovery
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#40e9b8d4-100b-4aa3-9123-82392dba9232
+  technique_name: File and Directory Discovery
+- technique: T1560.002
+  event_kind: proc
+  lanl_semantics: archive collected data
+  flow_action: Archive via Library
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#405ecdfd-6a8e-46cd-b514-2293b790636f
+  technique_name: Archive via Library
+- technique: T1069.002
+  event_kind: proc
+  lanl_semantics: permission group discovery
+  flow_action: 'Permission Groups Discovery: Domain Groups'
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#d19d7718-a9cd-4c88-8930-c25ac023a994
+  technique_name: Domain Groups
+- technique: T1569.002
+  event_kind: proc
+  lanl_semantics: service execution
+  flow_action: Service Execution
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#889d521d-57fb-4bf2-9fe2-9f78818afa1d
+  technique_name: Service Execution
+- technique: T1033
+  event_kind: proc
+  lanl_semantics: owner/user discovery
+  flow_action: System Owner/User Discovery
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#a0002de1-4df1-4c78-bf76-407bbf551e6e
+  technique_name: System Owner/User Discovery
+- technique: T1110.003
+  event_kind: auth
+  lanl_semantics: repeated failed logons
+  flow_action: Password Spraying
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#df9288f1-4d96-49f7-9a5a-963fa77d0389
+  technique_name: Password Spraying
+- technique: T1053.005
+  event_kind: proc
+  lanl_semantics: scheduled task
+  flow_action: Scheduled Task
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#a12b4799-1f17-4b8c-9497-8d12a29e76bf
+  technique_name: Scheduled Task
+- technique: T1069.002
+  event_kind: proc
+  lanl_semantics: permission group discovery
+  flow_action: Domain Groups
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#9f9c3ab6-12a8-44de-8fb8-19a2a5a53dfa
+  technique_name: Domain Groups
+- technique: T1087.002
+  event_kind: proc
+  lanl_semantics: account discovery
+  flow_action: Domain Account
+  source: attack-flow:corpus/Turla - Carbon Emulation Plan.afb#ffeafcc9-ac70-4466-b139-7c256e843e1d
+  technique_name: Domain Account
+group_refs:
+- id: G0114
+  name: Chimera
+  coverage: 1.0
+- id: G0096
+  name: APT41
+  coverage: 0.89
+- id: G0022
+  name: APT3
+  coverage: 0.89
+attack_version: '20.1'

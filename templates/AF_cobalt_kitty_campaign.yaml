@@ -1,0 +1,52 @@
+id: AF_cobalt_kitty_campaign
+name: Cobalt Kitty Campaign (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Cobalt Kitty Campaign.afb
+  reports:
+  - https://www.cybereason.com/blog/operation-cobalt-kitty-apt
+  - https://adversary.crowdstrike.com/en-US/adversary/ocean-buffalo/
+  - https://attack.mitre.org/groups/G0050/
+steps:
+- technique: T1053.005
+  event_kind: proc
+  lanl_semantics: scheduled task
+  flow_action: Scheduled Task
+  source: attack-flow:corpus/Cobalt Kitty Campaign.afb#a19ca663-f6ef-4925-bef4-94248349f2e6
+  technique_name: Scheduled Task
+- technique: T1018
+  event_kind: flow
+  lanl_semantics: remote system discovery (DNS / fan-out)
+  flow_action: Remote System Discovery
+  source: attack-flow:corpus/Cobalt Kitty Campaign.afb#436a56c4-7998-45f2-8f4e-3e4709e3e80c
+  technique_name: Remote System Discovery
+- technique: T1016
+  event_kind: proc
+  lanl_semantics: network configuration discovery
+  flow_action: System Network Configuration Discovery
+  source: attack-flow:corpus/Cobalt Kitty Campaign.afb#90c24039-8903-407d-a9a8-9960faf084e2
+  technique_name: System Network Configuration Discovery
+- technique: T1003.004
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: LSA Secrets
+  source: attack-flow:corpus/Cobalt Kitty Campaign.afb#7ec57638-9eba-4456-af50-1a0e4804510d
+  technique_name: LSA Secrets
+- technique: T1550.003
+  event_kind: auth
+  lanl_semantics: Kerberos logon with alternate credential
+  flow_action: Pass the Ticket
+  source: attack-flow:corpus/Cobalt Kitty Campaign.afb#6c5276a7-4e5c-4807-957b-d1673f27aec5
+  technique_name: Pass the Ticket
+group_refs:
+- id: G0114
+  name: Chimera
+  coverage: 1.0
+- id: G0102
+  name: Wizard Spider
+  coverage: 1.0
+- id: G0096
+  name: APT41
+  coverage: 1.0
+attack_version: '20.1'

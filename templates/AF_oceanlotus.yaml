@@ -1,0 +1,74 @@
+id: AF_oceanlotus
+name: OceanLotus (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/OceanLotus.afb
+  reports:
+  - https://github.com/center-for-threat-informed-defense/ocean-lotus/blob/main/Operations_Flow/Operations_Flow.md
+steps:
+- technique: T1082
+  event_kind: proc
+  lanl_semantics: system information discovery
+  flow_action: System Information Discovery
+  source: attack-flow:corpus/OceanLotus.afb#88d99557-c2f4-4cbf-9ecc-7aa81d51c40d
+  technique_name: System Information Discovery
+- technique: T1041
+  event_kind: flow
+  lanl_semantics: exfiltration over C2 channel
+  flow_action: Exfiltration Over C2 Channel
+  source: attack-flow:corpus/OceanLotus.afb#96631858-d587-44a0-8a6d-fb28b5fc59fa
+  technique_name: Exfiltration Over C2 Channel
+- technique: T1018
+  event_kind: flow
+  lanl_semantics: remote system discovery (DNS / fan-out)
+  flow_action: Remote System Discovery
+  source: attack-flow:corpus/OceanLotus.afb#f4069dc6-a40c-4e38-8134-e70b960d2edd
+  technique_name: Remote System Discovery
+- technique: T1021
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Services
+  source: attack-flow:corpus/OceanLotus.afb#84b5c4df-ac03-48da-a3f8-e2202d3dbe36
+  technique_name: Remote Services
+- technique: T1021.004
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: SSH
+  source: attack-flow:corpus/OceanLotus.afb#8765d47d-ce2d-4a0a-92de-a646eb8e7ab5
+  technique_name: SSH
+- technique: T1135
+  event_kind: flow
+  lanl_semantics: network share discovery (SMB fan-out)
+  flow_action: Network Share Discovery
+  source: attack-flow:corpus/OceanLotus.afb#777acef5-9f4d-4ff6-b50d-5eeafd21f2ab
+  technique_name: Network Share Discovery
+- technique: T1041
+  event_kind: flow
+  lanl_semantics: exfiltration over C2 channel
+  flow_action: Exfiltration Over C2 Channel
+  source: attack-flow:corpus/OceanLotus.afb#5e7dfe2e-ff0d-4a0f-80c3-3420647ae6ff
+  technique_name: Exfiltration Over C2 Channel
+- technique: T1083
+  event_kind: proc
+  lanl_semantics: file and directory discovery
+  flow_action: File and Directory Discovery
+  source: attack-flow:corpus/OceanLotus.afb#a939030b-f74f-45b7-bb62-123fde280a5b
+  technique_name: File and Directory Discovery
+- technique: T1041
+  event_kind: flow
+  lanl_semantics: exfiltration over C2 channel
+  flow_action: Exfiltration Over C2 Channel
+  source: attack-flow:corpus/OceanLotus.afb#7fef99a8-a29a-4e34-8b46-013392f28ab8
+  technique_name: Exfiltration Over C2 Channel
+group_refs:
+- id: G0050
+  name: APT32
+  coverage: 1.0
+- id: G1051
+  name: Medusa Group
+  coverage: 0.83
+- id: G1043
+  name: BlackByte
+  coverage: 0.83
+attack_version: '20.1'

@@ -1,0 +1,68 @@
+id: AF_conti_ransomware
+name: Conti Ransomware (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Conti Ransomware.afb
+  reports:
+  - https://thedfirreport.com/2021/05/12/conti-ransomware/
+steps:
+- technique: T1018
+  event_kind: flow
+  lanl_semantics: remote system discovery (DNS / fan-out)
+  flow_action: Remote System Discovery
+  source: attack-flow:corpus/Conti Ransomware.afb#5a4db315-756f-465a-b6f1-edcd1c507fd8
+  technique_name: Remote System Discovery
+- technique: T1021.002
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: SMB/Windows Admin Shares
+  source: attack-flow:corpus/Conti Ransomware.afb#f8a23107-18ea-4ae8-a224-392fbd8ae25d
+  technique_name: SMB/Windows Admin Shares
+- technique: T1046
+  event_kind: flow
+  lanl_semantics: network service scanning
+  flow_action: Network Service Discovery
+  source: attack-flow:corpus/Conti Ransomware.afb#97fc06cc-cc3d-43a0-8b57-f7964c10bff3
+  technique_name: Network Service Discovery
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/Conti Ransomware.afb#809a956f-52ae-4d56-af4c-0504543dacd7
+  technique_name: Remote Desktop Protocol
+- technique: T1021.002
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: SMB/Windows Admin Shares
+  source: attack-flow:corpus/Conti Ransomware.afb#94ac64c0-2ced-4a0a-b756-d0e27aa5c1dd
+  technique_name: SMB/Windows Admin Shares
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/Conti Ransomware.afb#834638ac-9ed6-4b87-bc7f-a9bb36124e2f
+  technique_name: Remote Desktop Protocol
+- technique: T1087.002
+  event_kind: proc
+  lanl_semantics: account discovery
+  flow_action: Domain Account
+  source: attack-flow:corpus/Conti Ransomware.afb#3dde05e7-c85d-491c-9477-8f8c8f09c3a4
+  technique_name: Domain Account
+- technique: T1484.001
+  event_kind: auth
+  lanl_semantics: domain policy modification (privilege_change)
+  flow_action: Group Policy Modification
+  source: attack-flow:corpus/Conti Ransomware.afb#fc2f373d-3ee7-4d28-b3c7-939273123d88
+  technique_name: Group Policy Modification
+group_refs:
+- id: G0096
+  name: APT41
+  coverage: 1.0
+- id: G1051
+  name: Medusa Group
+  coverage: 0.8
+- id: G1043
+  name: BlackByte
+  coverage: 0.8
+attack_version: '20.1'

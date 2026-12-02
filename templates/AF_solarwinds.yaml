@@ -1,0 +1,71 @@
+id: AF_solarwinds
+name: SolarWinds (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/SolarWinds.afb
+  reports:
+  - https://www.picussecurity.com/resource/blog/ttps-used-in-the-solarwinds-breach
+  - https://www.microsoft.com/en-us/security/blog/2020/12/18/analyzing-solorigate-the-compromised-dll-file-that-started-a-sophisticated-cyberattack-and-how-microsoft-defender-helps-protect/
+  - https://techtalk.comodo.com/2020/12/23/sunburst-apt-against-solarwind-mapped-to-kill-chain/
+  - https://www.microsoft.com/en-us/security/blog/2021/01/20/deep-dive-into-the-solorigate-second-stage-activation-from-sunburst-to-teardrop-and-raindrop/
+steps:
+- technique: T1569.002
+  event_kind: proc
+  lanl_semantics: service execution
+  flow_action: Service Execution
+  source: attack-flow:corpus/SolarWinds.afb#b9ac316b-c623-4fe3-8ab2-eb8673081edc
+  technique_name: Service Execution
+- technique: T1057
+  event_kind: proc
+  lanl_semantics: process discovery
+  flow_action: Process Discovery
+  source: attack-flow:corpus/SolarWinds.afb#b04df257-4f67-487d-a60a-077518519cab
+  technique_name: Process Discovery
+- technique: T1482
+  event_kind: proc
+  lanl_semantics: domain trust discovery
+  flow_action: Domain Trust Discovery
+  source: attack-flow:corpus/SolarWinds.afb#d5ed6bf4-dddc-435a-bd3c-114320a8e730
+  technique_name: Domain Trust Discovery
+- technique: T1003.006
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: DCSync
+  source: attack-flow:corpus/SolarWinds.afb#796fb2bb-4bf5-4139-907b-56411e8d7080
+  technique_name: DCSync
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/SolarWinds.afb#1ccc8112-936d-4237-9211-ebf6155d42f1
+  technique_name: Valid Accounts
+- technique: T1047
+  event_kind: proc
+  lanl_semantics: WMI execution
+  flow_action: Windows Management Instrumentation
+  source: attack-flow:corpus/SolarWinds.afb#f69ad6fa-05c5-48b9-bfea-7201321c6909
+  technique_name: Windows Management Instrumentation
+- technique: T1082
+  event_kind: proc
+  lanl_semantics: system information discovery
+  flow_action: System Information Discovery
+  source: attack-flow:corpus/SolarWinds.afb#e4055553-f146-4d1e-99d7-6910b1e2a224
+  technique_name: System Information Discovery
+- technique: T1005
+  event_kind: proc
+  lanl_semantics: data from local system
+  flow_action: Data from Local System
+  source: attack-flow:corpus/SolarWinds.afb#0ce96a7f-cab8-4842-b19d-83db4586deca
+  technique_name: Data from Local System
+group_refs:
+- id: G0059
+  name: Magic Hound
+  coverage: 0.88
+- id: G1054
+  name: MirrorFace
+  coverage: 0.75
+- id: G1051
+  name: Medusa Group
+  coverage: 0.75
+attack_version: '20.1'

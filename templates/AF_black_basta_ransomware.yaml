@@ -1,0 +1,68 @@
+id: AF_black_basta_ransomware
+name: Black Basta Ransomware (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Black Basta Ransomware.afb
+  reports:
+  - https://unit42.paloaltonetworks.com/threat-assessment-black-basta-ransomware/
+steps:
+- technique: T1136
+  event_kind: auth
+  lanl_semantics: first logon of a new account (privilege_change)
+  flow_action: Create Account
+  source: attack-flow:corpus/Black Basta Ransomware.afb#d88229be-c790-4963-92e8-ca0bf0080ad0
+  technique_name: Create Account
+- technique: T1484.001
+  event_kind: auth
+  lanl_semantics: domain policy modification (privilege_change)
+  flow_action: 'Domain Policy Modification: Group Policy Modification'
+  source: attack-flow:corpus/Black Basta Ransomware.afb#1ab99f8c-71a2-4518-a034-9100998b949c
+  technique_name: Group Policy Modification
+- technique: T1098
+  event_kind: auth
+  lanl_semantics: account manipulation (privilege_change)
+  flow_action: Account Manipulation
+  source: attack-flow:corpus/Black Basta Ransomware.afb#599cf0b7-3d8f-4988-85de-4301a29f86b6
+  technique_name: Account Manipulation
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: 'Remote Services: Remote Desktop Protocol'
+  source: attack-flow:corpus/Black Basta Ransomware.afb#bfc59d4e-32d1-42ae-94f7-8a1bc4d6dc91
+  technique_name: Remote Desktop Protocol
+- technique: T1569.002
+  event_kind: proc
+  lanl_semantics: service execution
+  flow_action: 'System Services: Service Execution'
+  source: attack-flow:corpus/Black Basta Ransomware.afb#c14c8d17-1a12-439b-aef4-a2f1e66052ea
+  technique_name: Service Execution
+- technique: T1560.001
+  event_kind: proc
+  lanl_semantics: archive collected data
+  flow_action: 'Archive Collected Data: Archive via Utility'
+  source: attack-flow:corpus/Black Basta Ransomware.afb#e4784eca-c724-4035-acb4-3fc76cbcb59f
+  technique_name: Archive via Utility
+- technique: T1047
+  event_kind: proc
+  lanl_semantics: WMI execution
+  flow_action: Windows Management Instrumentation
+  source: attack-flow:corpus/Black Basta Ransomware.afb#60f72c38-7df7-4c48-b5f6-8b6b7a39f00a
+  technique_name: Windows Management Instrumentation
+- technique: T1083
+  event_kind: proc
+  lanl_semantics: file and directory discovery
+  flow_action: File and Directory Discovery
+  source: attack-flow:corpus/Black Basta Ransomware.afb#fb48d182-4241-483c-b97d-bdb1440ab5e5
+  technique_name: File and Directory Discovery
+group_refs:
+- id: G0096
+  name: APT41
+  coverage: 1.0
+- id: G1016
+  name: FIN13
+  coverage: 0.75
+- id: G0059
+  name: Magic Hound
+  coverage: 0.75
+attack_version: '20.1'

@@ -1,0 +1,38 @@
+id: AF_conti_cisa_alert
+name: Conti CISA Alert (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Conti CISA Alert.afb
+  reports:
+  - https://www.cisa.gov/news-events/alerts/2021/09/22/conti-ransomware
+steps:
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/Conti CISA Alert.afb#8c673d05-35b9-4563-a19c-612225ba58f2
+  technique_name: Valid Accounts
+- technique: T1558.003
+  event_kind: auth
+  lanl_semantics: Kerberos ticket request
+  flow_action: Kerberoasting
+  source: attack-flow:corpus/Conti CISA Alert.afb#08dfcf4a-96c4-487e-8531-3ddd7fbb6e70
+  technique_name: Kerberoasting
+- technique: T1110
+  event_kind: auth
+  lanl_semantics: repeated failed logons
+  flow_action: Brute Force
+  source: attack-flow:corpus/Conti CISA Alert.afb#51d84486-8f49-40aa-a3ef-65ab544dff0f
+  technique_name: Brute Force
+group_refs:
+- id: G1059
+  name: NIMBUS MANTICORE
+  coverage: 1.0
+- id: G1057
+  name: ShinyHunters
+  coverage: 0.67
+- id: G1055
+  name: VOID MANTICORE
+  coverage: 0.67
+attack_version: '20.1'

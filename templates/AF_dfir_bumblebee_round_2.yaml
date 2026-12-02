@@ -1,0 +1,62 @@
+id: AF_dfir_bumblebee_round_2
+name: DFIR - BumbleBee Round 2 (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/DFIR - BumbleBee Round 2.afb
+  reports:
+  - https://thedfirreport.com/2022/09/26/bumblebee-round-two/
+steps:
+- technique: T1482
+  event_kind: proc
+  lanl_semantics: domain trust discovery
+  flow_action: Domain Trust Discovery
+  source: attack-flow:corpus/DFIR - BumbleBee Round 2.afb#f636129f-0281-487f-b497-d235e2dab480
+  technique_name: Domain Trust Discovery
+- technique: T1087
+  event_kind: proc
+  lanl_semantics: account discovery
+  flow_action: Account Discovery
+  source: attack-flow:corpus/DFIR - BumbleBee Round 2.afb#d31e9ed3-3eb9-44d1-9a53-2e2e4c3dcac2
+  technique_name: Account Discovery
+- technique: T1003.001
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: LSASS Memory
+  source: attack-flow:corpus/DFIR - BumbleBee Round 2.afb#40029c58-c769-4dbd-a901-87ce0857e074
+  technique_name: LSASS Memory
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/DFIR - BumbleBee Round 2.afb#dc4fb9cd-da86-48d8-b062-7a78f4fcccad
+  technique_name: Remote Desktop Protocol
+- technique: T1136.002
+  event_kind: auth
+  lanl_semantics: first logon of a new account (privilege_change)
+  flow_action: Domain Account
+  source: attack-flow:corpus/DFIR - BumbleBee Round 2.afb#f988de9b-8b10-45bc-9f97-151ff552a196
+  technique_name: Domain Account
+- technique: T1016
+  event_kind: proc
+  lanl_semantics: network configuration discovery
+  flow_action: System Network Configuration Discovery
+  source: attack-flow:corpus/DFIR - BumbleBee Round 2.afb#a39cb9ff-6740-4503-8a22-7549753a892c
+  technique_name: System Network Configuration Discovery
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: 'Remote Services: Remote Desktop Protocol'
+  source: attack-flow:corpus/DFIR - BumbleBee Round 2.afb#e40758a2-cd01-4706-9edb-849dc3664091
+  technique_name: Remote Desktop Protocol
+group_refs:
+- id: G1043
+  name: BlackByte
+  coverage: 1.0
+- id: G0059
+  name: Magic Hound
+  coverage: 1.0
+- id: G1054
+  name: MirrorFace
+  coverage: 0.83
+attack_version: '20.1'

@@ -1,0 +1,50 @@
+id: AF_revil
+name: REvil (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/REvil.afb
+  reports:
+  - https://www.bleepingcomputer.com/news/security/healthcare-giant-grupo-fleury-hit-by-revil-ransomware-attack/
+  - https://blog.checkpoint.com/2020/10/29/hospitals-targeted-in-rising-wave-of-ryuk-ransomware-attacks/
+  - https://healthitsecurity.com/news/ransomware-hits-another-it-vendor-impacting-100-dental-providers
+  - https://www.hhs.gov/sites/default/files/ransomware-trends-2021.pdf
+  - https://www.secureworks.com/research/revil-sodinokibi-ransomware
+  - https://www.techtarget.com/searchsecurity/news/252481164/Microsoft-warns-hospitals-of-impending-ransomware-attacks
+  - https://www.bbc.com/news/technology-55439190
+steps:
+- technique: T1069.002
+  event_kind: proc
+  lanl_semantics: permission group discovery
+  flow_action: Domain Groups
+  source: attack-flow:corpus/REvil.afb#57f02194-5e28-4c95-a7d8-716317f2b081
+  technique_name: Domain Groups
+- technique: T1083
+  event_kind: proc
+  lanl_semantics: file and directory discovery
+  flow_action: File and Directory Discovery
+  source: attack-flow:corpus/REvil.afb#523ac20c-e73d-4899-a233-cd2c3fde4d08
+  technique_name: File and Directory Discovery
+- technique: T1135
+  event_kind: flow
+  lanl_semantics: network share discovery (SMB fan-out)
+  flow_action: Network Share Discovery
+  source: attack-flow:corpus/REvil.afb#446454d9-1612-41b5-8f6a-d282e06b52af
+  technique_name: Network Share Discovery
+- technique: T1041
+  event_kind: flow
+  lanl_semantics: exfiltration over C2 channel
+  flow_action: Exfiltration Over C2 Channel
+  source: attack-flow:corpus/REvil.afb#611913ef-15ce-44cb-a885-2dda47cf134b
+  technique_name: Exfiltration Over C2 Channel
+group_refs:
+- id: G0114
+  name: Chimera
+  coverage: 1.0
+- id: G1051
+  name: Medusa Group
+  coverage: 0.75
+- id: G1016
+  name: FIN13
+  coverage: 0.75
+attack_version: '20.1'

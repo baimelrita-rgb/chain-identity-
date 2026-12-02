@@ -1,0 +1,106 @@
+id: AF_fin13_case_1
+name: FIN13 Case 1 (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/FIN13 Case 1.afb
+  reports:
+  - https://www.mandiant.com/resources/blog/fin13-cybercriminal-mexico
+  - https://f.hubspotusercontent30.net/hubfs/8776530/Sygnia-%20Elephant%20Beetle_Jan2022.pdf
+  - https://www.netwitness.com/wp-content/uploads/FIN13-Elephant-Beetle-NetWitness.pdf
+steps:
+- technique: T1046
+  event_kind: flow
+  lanl_semantics: network service scanning
+  flow_action: Network Service Discovery
+  source: attack-flow:corpus/FIN13 Case 1.afb#338654f7-6429-4f19-9cab-23970b2db208
+  technique_name: Network Service Discovery
+- technique: T1033
+  event_kind: proc
+  lanl_semantics: owner/user discovery
+  flow_action: System Owner/User Discovery
+  source: attack-flow:corpus/FIN13 Case 1.afb#2f73644e-77f1-41af-9f14-0a501043c05c
+  technique_name: System Owner/User Discovery
+- technique: T1570
+  event_kind: flow
+  lanl_semantics: lateral tool transfer (SMB)
+  flow_action: Lateral Tool Transfer
+  source: attack-flow:corpus/FIN13 Case 1.afb#273407ed-343c-4dce-849e-68a96326f8fb
+  technique_name: Lateral Tool Transfer
+- technique: T1003
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: OS Credential Dumping
+  source: attack-flow:corpus/FIN13 Case 1.afb#516a162a-e8c3-437e-bcf8-f5045840a9c9
+  technique_name: OS Credential Dumping
+- technique: T1021.004
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: SSH
+  source: attack-flow:corpus/FIN13 Case 1.afb#144109da-1040-4cba-ae66-ff8a2832dd75
+  technique_name: SSH
+- technique: T1005
+  event_kind: proc
+  lanl_semantics: data from local system
+  flow_action: Data from Local System
+  source: attack-flow:corpus/FIN13 Case 1.afb#445159ff-e8fc-42e6-9c4f-6972b015da70
+  technique_name: Data from Local System
+- technique: T1570
+  event_kind: flow
+  lanl_semantics: lateral tool transfer (SMB)
+  flow_action: Lateral Tool Transfer
+  source: attack-flow:corpus/FIN13 Case 1.afb#3c484f24-0328-4750-8a71-758e69718297
+  technique_name: Lateral Tool Transfer
+- technique: T1558.003
+  event_kind: auth
+  lanl_semantics: Kerberos ticket request
+  flow_action: Kerberoasting
+  source: attack-flow:corpus/FIN13 Case 1.afb#01813f00-c84d-4bd2-8276-736722e0e3f8
+  technique_name: Kerberoasting
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: 'Valid Accounts: Local Accounts'
+  source: attack-flow:corpus/FIN13 Case 1.afb#ae89eafb-e337-431f-af43-50f8d6897d0c
+  technique_name: Valid Accounts
+- technique: T1570
+  event_kind: flow
+  lanl_semantics: lateral tool transfer (SMB)
+  flow_action: Lateral Tool Transfer
+  source: attack-flow:corpus/FIN13 Case 1.afb#0574f20a-0604-4681-9245-a53fc4491e52
+  technique_name: Lateral Tool Transfer
+- technique: T1110
+  event_kind: auth
+  lanl_semantics: repeated failed logons
+  flow_action: Brute Force
+  source: attack-flow:corpus/FIN13 Case 1.afb#9657b790-d5a8-4253-9932-b358f8d6c992
+  technique_name: Brute Force
+- technique: T1570
+  event_kind: flow
+  lanl_semantics: lateral tool transfer (SMB)
+  flow_action: Lateral Tool Transfer
+  source: attack-flow:corpus/FIN13 Case 1.afb#5f223e58-a5d8-406e-8ad9-72a80b0abc38
+  technique_name: Lateral Tool Transfer
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/FIN13 Case 1.afb#d3cb375e-3c91-48aa-b3ec-1af4e3af0ec3
+  technique_name: Remote Desktop Protocol
+- technique: T1078
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Valid Accounts
+  source: attack-flow:corpus/FIN13 Case 1.afb#97790d66-c67b-416c-8072-a3942d5c0b44
+  technique_name: Valid Accounts
+group_refs:
+- id: G0096
+  name: APT41
+  coverage: 0.89
+- id: G1030
+  name: Agrius
+  coverage: 0.78
+- id: G1017
+  name: Volt Typhoon
+  coverage: 0.78
+attack_version: '20.1'

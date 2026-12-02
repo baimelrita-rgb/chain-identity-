@@ -1,0 +1,51 @@
+id: AF_shamoon
+name: Shamoon (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Shamoon.afb
+  reports:
+  - https://www.mcafee.com/blogs/other-blogs/mcafee-labs/shamoon-returns-to-wipe-systems-in-middle-east-europe/
+  - https://github.com/MBCProject/mbc-markdown/blob/Lauren-malware-corpus/xample-malware/shamoon.md
+steps:
+- technique: T1082
+  event_kind: proc
+  lanl_semantics: system information discovery
+  flow_action: System Information Discovery
+  source: attack-flow:corpus/Shamoon.afb#1fe37889-9591-40d8-b20b-a3578e05f1c0
+  technique_name: System Information Discovery
+- technique: T1569
+  event_kind: proc
+  lanl_semantics: service execution
+  flow_action: System Services
+  source: attack-flow:corpus/Shamoon.afb#1514add9-71b2-41ab-9be9-2382620367ef
+  technique_name: System Services
+- technique: T1135
+  event_kind: flow
+  lanl_semantics: network share discovery (SMB fan-out)
+  flow_action: Network Share Discovery
+  source: attack-flow:corpus/Shamoon.afb#7573f4c7-5cef-4aaf-853b-391dc145dd81
+  technique_name: Network Share Discovery
+- technique: T1018
+  event_kind: flow
+  lanl_semantics: remote system discovery (DNS / fan-out)
+  flow_action: Remote System Discovery
+  source: attack-flow:corpus/Shamoon.afb#2d0ca7f5-25c6-4f85-aab7-9694e1cb4214
+  technique_name: Remote System Discovery
+- technique: T1570
+  event_kind: flow
+  lanl_semantics: lateral tool transfer (SMB)
+  flow_action: Lateral Tool Transfer
+  source: attack-flow:corpus/Shamoon.afb#dfbfce2d-4710-4333-b591-62ef89bbb868
+  technique_name: Lateral Tool Transfer
+group_refs:
+- id: G1051
+  name: Medusa Group
+  coverage: 1.0
+- id: G1043
+  name: BlackByte
+  coverage: 1.0
+- id: G0102
+  name: Wizard Spider
+  coverage: 1.0
+attack_version: '20.1'

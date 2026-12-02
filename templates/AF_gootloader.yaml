@@ -1,0 +1,98 @@
+id: AF_gootloader
+name: Gootloader (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Gootloader.afb
+  reports:
+  - https://thedfirreport.com/2022/05/09/seo-poisoning-a-gootloader-story/
+steps:
+- technique: T1053.005
+  event_kind: proc
+  lanl_semantics: scheduled task
+  flow_action: Scheduled Task
+  source: attack-flow:corpus/Gootloader.afb#29237ebb-4255-4531-8a2a-91c9418a9ac6
+  technique_name: Scheduled Task
+- technique: T1087
+  event_kind: proc
+  lanl_semantics: account discovery
+  flow_action: Account Discovery
+  source: attack-flow:corpus/Gootloader.afb#8702e9e7-8f4d-40b2-9898-29c92efed749
+  technique_name: Account Discovery
+- technique: T1047
+  event_kind: proc
+  lanl_semantics: WMI execution
+  flow_action: Windows Management Instrumentation
+  source: attack-flow:corpus/Gootloader.afb#27af526a-99d9-4803-9b2e-f586ac27dcfb
+  technique_name: Windows Management Instrumentation
+- technique: T1021.006
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Windows Remote Management
+  source: attack-flow:corpus/Gootloader.afb#18dc9f3a-7634-42ac-9bdc-9663d4b00727
+  technique_name: Windows Remote Management
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/Gootloader.afb#5142db39-7197-481b-8815-732e39006d77
+  technique_name: Remote Desktop Protocol
+- technique: T1021.002
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: SMB/Windows Admin Shares
+  source: attack-flow:corpus/Gootloader.afb#82d244af-b5a4-44dc-93a1-704f401e0a3d
+  technique_name: SMB/Windows Admin Shares
+- technique: T1021.006
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Windows Remote Management
+  source: attack-flow:corpus/Gootloader.afb#64563afb-79af-405b-a335-7d296ea271b7
+  technique_name: Windows Remote Management
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/Gootloader.afb#11de041a-0431-46dd-be9c-94b7bbc80f49
+  technique_name: Remote Desktop Protocol
+- technique: T1021.006
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Windows Remote Management
+  source: attack-flow:corpus/Gootloader.afb#2e0949bc-505a-47f2-94b4-2b98bc1756a8
+  technique_name: Windows Remote Management
+- technique: T1039
+  event_kind: flow
+  lanl_semantics: data from network shared drive
+  flow_action: Data from Network Shared Drive
+  source: attack-flow:corpus/Gootloader.afb#fb419879-57a9-4e9a-bb0f-ae375b316a05
+  technique_name: Data from Network Shared Drive
+- technique: T1046
+  event_kind: flow
+  lanl_semantics: network service scanning
+  flow_action: Network Service Discovery
+  source: attack-flow:corpus/Gootloader.afb#a5f7f950-d331-4574-9762-7789b4869bd3
+  technique_name: Network Service Discovery
+- technique: T1039
+  event_kind: flow
+  lanl_semantics: data from network shared drive
+  flow_action: Data from Network Shared Drive
+  source: attack-flow:corpus/Gootloader.afb#7326e71a-4664-4842-9800-f0088335b16e
+  technique_name: Data from Network Shared Drive
+- technique: T1021.001
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: Remote Desktop Protocol
+  source: attack-flow:corpus/Gootloader.afb#22c3d3a1-894f-4785-8658-a66987ecb789
+  technique_name: Remote Desktop Protocol
+group_refs:
+- id: G1059
+  name: NIMBUS MANTICORE
+  coverage: 1.0
+- id: G0114
+  name: Chimera
+  coverage: 1.0
+- id: G0045
+  name: menuPass
+  coverage: 1.0
+attack_version: '20.1'

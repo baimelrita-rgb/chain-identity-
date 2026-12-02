@@ -1,0 +1,41 @@
+id: AF_target_breach
+name: Target Breach (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/Target Breach.afb
+  reports:
+  - https://www.zdnet.com/article/anatomy-of-the-target-data-breach-missed-opportunities-and-lessons-learned/
+  - https://sansorg.egnyte.com/dl/g5ykEMZpIk
+  - https://www.commerce.senate.gov/services/files/24d3c229-4f2f-405d-b8db-a3a67f183883
+  - https://krebsonsecurity.com/2014/02/email-attack-on-vendor-set-up-breach-at-target/
+steps:
+- technique: T1078.002
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Domain Accounts
+  source: attack-flow:corpus/Target Breach.afb#2010cb6c-cca8-45a4-99ca-ed2a2ace8d45
+  technique_name: Domain Accounts
+- technique: T1078.001
+  event_kind: auth
+  lanl_semantics: valid account logon
+  flow_action: Default Accounts
+  source: attack-flow:corpus/Target Breach.afb#8b0ac8bf-9642-4c25-811c-781942284dac
+  technique_name: Default Accounts
+- technique: T1570
+  event_kind: flow
+  lanl_semantics: lateral tool transfer (SMB)
+  flow_action: Lateral Tool Transfer
+  source: attack-flow:corpus/Target Breach.afb#4ee6c3a1-4cbc-437d-80da-c78dd57d063a
+  technique_name: Lateral Tool Transfer
+group_refs:
+- id: G1051
+  name: Medusa Group
+  coverage: 1.0
+- id: G1048
+  name: UNC3886
+  coverage: 1.0
+- id: G1047
+  name: Velvet Ant
+  coverage: 1.0
+attack_version: '20.1'

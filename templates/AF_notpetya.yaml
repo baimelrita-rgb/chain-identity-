@@ -1,0 +1,47 @@
+id: AF_notpetya
+name: NotPetya (LANL projection)
+status: derived
+flow_ref:
+  corpus: center-for-threat-informed-defense/attack-flow
+  file: corpus/NotPetya.afb
+  reports:
+  - https://www.crowdstrike.com/blog/petrwrap-ransomware-technical-analysis-triple-threat-file-encryption-mft-encryption-credential-theft/
+  - https://www.crowdstrike.com/blog/petrwrap-technical-analysis-part-2-further-findings-and-potential-for-mbr-recovery/
+  - https://gallery.logrhythm.com/threat-intelligence-reports/notpetya-technical-analysis-logrhythm-labs-threat-intelligence-report.pdf
+  - https://www.justice.gov/opa/press-release/file/1328521/download
+steps:
+- technique: T1057
+  event_kind: proc
+  lanl_semantics: process discovery
+  flow_action: Malware Privilege Discovery
+  source: attack-flow:corpus/NotPetya.afb#3d221636-c915-4e2a-903a-e10047a1f34a
+  technique_name: Process Discovery
+- technique: T1003.001
+  event_kind: proc
+  lanl_semantics: credential dumping process
+  flow_action: LSASS Memory
+  source: attack-flow:corpus/NotPetya.afb#2010cb6c-cca8-45a4-99ca-ed2a2ace8d45
+  technique_name: LSASS Memory
+- technique: T1021.002
+  event_kind: auth
+  lanl_semantics: remote service logon (Network/RemoteInteractive)
+  flow_action: 'Remote Services: SMB/Windows Admin Shares'
+  source: attack-flow:corpus/NotPetya.afb#f75c6409-b123-4c09-85fb-9c3a337c9fdb
+  technique_name: SMB/Windows Admin Shares
+- technique: T1053.005
+  event_kind: proc
+  lanl_semantics: scheduled task
+  flow_action: Scheduled Task
+  source: attack-flow:corpus/NotPetya.afb#cd21649c-7134-4d4b-ad33-40daaf36e9c1
+  technique_name: Scheduled Task
+group_refs:
+- id: G1059
+  name: NIMBUS MANTICORE
+  coverage: 1.0
+- id: G1053
+  name: Storm-0501
+  coverage: 1.0
+- id: G1023
+  name: APT5
+  coverage: 1.0
+attack_version: '20.1'

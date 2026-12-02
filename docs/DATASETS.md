@@ -52,6 +52,8 @@
 | MITRE ATT&CK Evaluations | רצפי אמולציה (למשל APT29, Wizard Spider) כמקור נוסף | https://evals.mitre.org |
 | דוחות CTI פומביים | רק כשהם מצוטטים ב-ATT&CK או ב-Attack Flow | — |
 
+**סטטוס:** בוצע. נגזרו 20 תבניות מ-41 ה-flows בקורפוס CTID (ראו `templates/README.md`). ליבה של 12: Gootloader, CISA Iranian APT, FIN13 ×2, Conti, Black Basta, BumbleBee, OceanLotus, MITRE NERVE, Turla Snake, SolarWinds, Cobalt Kitty. המוחזקות בצד: FIN13 Case 2, MITRE NERVE, OceanLotus.
+
 **טכניקות שאפשר לייצג ב-LANL** (ספריית 8–12 תבניות): T1078 Valid Accounts · T1550.002 Pass the Hash · T1550.003 Pass the Ticket · T1021 / T1021.002 Remote Services / SMB · T1087.002 Domain Account Discovery · T1018 Remote System Discovery · T1135 Network Share Discovery · T1069 Permission Groups Discovery · T1570 Lateral Tool Transfer · T1039 Data from Network Shared Drive · T1003 OS Credential Dumping (רק דרך ההשפעה: הופעת credential חדש בהמשך).
 
 ## 4. אופציונלי: DARPA OpTC
