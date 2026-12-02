@@ -108,6 +108,7 @@ Event-level lateral-movement detectors on LANL and CERT are saturated (F1 ≈ 0.
 ## 8. צ'קליסט קוד (מתוך סעיף 8 במסמך המקורי)
 
 - [x] הורדת LANL והמרה ל-parquet לפי יום (ימים 1–30) — `scripts/`
+- [x] גלאי נקודתי בייסיאני (נדירות), מכויל לפי תקציב התרעות — `docs/RESULTS_POINT_DETECTOR.md`
 - [ ] pipeline לבניית גרף הטרוגני זמני מ-LANL ב-PyG (HeteroData, חלונות של שעה) — שלד ב-`src/chainid/graph.py`
 - [x] ספריית תבניות (§4.1): 20 תבניות שנגזרו מ-CTID Attack Flow ונבדקו מול ATT&CK v20.1. 12 בליבה, מתוכן 3 מוחזקות בצד ל-test — `templates/library.yaml`
 - [ ] בדיקה ידנית של כל צעד בתבניות הליבה מול ה-flow והדוח (derived → verified)
