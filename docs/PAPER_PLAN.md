@@ -112,7 +112,9 @@ Event-level lateral-movement detectors on LANL and CERT are saturated (F1 ≈ 0.
 - [ ] pipeline לבניית גרף הטרוגני זמני מ-LANL ב-PyG (HeteroData, חלונות של שעה) — שלד ב-`src/chainid/graph.py`
 - [x] ספריית תבניות (§4.1): 20 תבניות שנגזרו מ-CTID Attack Flow ונבדקו מול ATT&CK v20.1. 12 בליבה, מתוכן 3 מוחזקות בצד ל-test — `templates/library.yaml`
 - [ ] בדיקה ידנית של כל צעד בתבניות הליבה מול ה-flow והדוח (derived → verified)
-- [ ] מחולל השרשראות לפי סעיף 4, כולל מבחן ההבחנה — שלד ב-`src/chainid/injector.py`, `src/chainid/realism.py`
+- [x] מחולל השרשראות על LANL האמיתי + E1 על 5 seeds — `docs/RESULTS_E1.md` (artifact AUC: auth 0.60, proc 0.62, flow 0.67)
+- [ ] להוריד את artifact AUC ל-0.6 ומטה ב-flow וב-auth מותאם-ציון
+- [ ] (ישן) מחולל השרשראות לפי סעיף 4, כולל מבחן ההבחנה — שלד ב-`src/chainid/injector.py`, `src/chainid/realism.py`
 - [ ] הרצת baselines: LMDetect, Euler, CyberGFM, StageFinder
 - [ ] מודל: ST-GNN לניקוד מקומי + מודול קישור + זיכרון בסגנון TGN
 - [ ] הערכת הסבר מול אמת ידועה, מול TempME ו-GRExplainer
