@@ -1,0 +1,22 @@
+# Controlled parameters for chain injection (paper plan section 4.3).
+# The main experiment (E2) is the gap x signal_pct grid; the other axes are swept one at a time (E4).
+seeds: [0, 1, 2, 3, 4]
+main_grid:
+  gap_hours: [2, 12, 24, 72, 168, 336, 504]     # hours up to 21 days
+  signal_pct: [50, 60, 70, 80, 90, 95]           # local score percentile vs. normal
+sensitivity:
+  length: [3, 4, 5, 6, 7, 8]
+  n_users: [1, 2, 3, 5]
+  n_hosts: [2, 5, 10, 15]
+  decoy_ratio: [0.0, 0.5, 1.0]                   # partial misleading chains per full chain
+  admin_overlap: [low, high]
+defaults:
+  length: 5
+  gap_hours: 72
+  signal_pct: 70
+  n_users: 2
+  n_hosts: 5
+  decoy_ratio: 1.0
+  admin_overlap: low
+chains_per_cell: 50
+held_out_templates: 0.25                         # fraction of templates seen only in test (E7)

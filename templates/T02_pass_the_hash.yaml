@@ -1,0 +1,26 @@
+id: T02
+name: Credential reuse via Pass-the-Hash -> lateral tool transfer -> lateral movement
+status: draft
+group_refs: []
+flow_ref: TODO
+steps:
+  - technique: T1078
+    event_kind: auth
+    constraints: {user: chain_user, dst: foothold_host, success: true}
+    source: TODO
+  - technique: T1069            # Permission Groups Discovery
+    event_kind: proc
+    constraints: {user: same, host: foothold_host}
+    source: TODO
+  - technique: T1550.002        # Use Alternate Authentication Material: Pass the Hash
+    event_kind: auth
+    constraints: {user: second_user, src: foothold_host, dst: new_host, auth_type: NTLM}
+    source: TODO
+  - technique: T1570            # Lateral Tool Transfer
+    event_kind: flow
+    constraints: {src: prev_src, dst: prev_dst, dst_port: 445}
+    source: TODO
+  - technique: T1021.002
+    event_kind: auth
+    constraints: {user: same, src: prev_dst, dst: new_host, logon_type: Network}
+    source: TODO

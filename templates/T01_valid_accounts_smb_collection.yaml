@@ -1,0 +1,26 @@
+id: T01
+name: Valid accounts -> discovery -> SMB lateral movement -> share collection
+status: draft            # becomes "verified" once every step's source is filled and checked
+group_refs: []           # ATT&CK group IDs (G####) whose documented 'uses' cover all techniques
+flow_ref: TODO           # CTID Attack Flow file or ATT&CK Evaluations plan
+steps:
+  - technique: T1078            # Valid Accounts
+    event_kind: auth
+    constraints: {user: chain_user, dst: foothold_host, success: true}
+    source: TODO
+  - technique: T1087.002        # Account Discovery: Domain Account
+    event_kind: proc
+    constraints: {user: same, host: foothold_host}
+    source: TODO
+  - technique: T1018            # Remote System Discovery
+    event_kind: flow            # DNS / flow fan-out from foothold
+    constraints: {src: foothold_host}
+    source: TODO
+  - technique: T1021.002        # Remote Services: SMB/Windows Admin Shares
+    event_kind: auth
+    constraints: {user: same, src: foothold_host, dst: new_host, logon_type: Network}
+    source: TODO
+  - technique: T1039            # Data from Network Shared Drive
+    event_kind: flow
+    constraints: {src: prev_dst, dst: file_server, dst_port: 445}
+    source: TODO

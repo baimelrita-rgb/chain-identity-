@@ -1,0 +1,9 @@
+lanl:
+  raw_dir: data/raw/lanl
+  processed_dir: data/processed/lanl
+  max_day: 30
+  snapshot_seconds: 3600
+  split_days: {train: [1, 12], val: [13, 16], test: [17, 30]}
+cert:
+  raw_dir: data/raw/cert/r6.2
+  processed_dir: data/processed/cert
