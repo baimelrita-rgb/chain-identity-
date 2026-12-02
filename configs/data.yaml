@@ -3,7 +3,9 @@ lanl:
   processed_dir: data/processed/lanl
   max_day: 30
   snapshot_seconds: 3600
-  split_days: {train: [1, 12], val: [13, 16], test: [17, 30]}
+  split_days: {train: [1, 8], val: [9, 12], test: [13, 30]}
+  drop_redteam_from_train: true
+  exclude_foothold_hosts: [C17693, C22409, C19932, C18025]   # redteam source hosts
 cert:
   raw_dir: data/raw/cert/r6.2
   processed_dir: data/processed/cert
