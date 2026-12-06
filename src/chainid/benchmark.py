@@ -188,15 +188,16 @@ def _allowed_users(ctx: Context, exclude_users: frozenset):
 def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: float,
                    familiar_prob: float, rng: np.random.Generator, exclude_hosts: set[str],
                    exclude_users: frozenset = frozenset(), is_decoy: bool = False,
-                   observed_kinds: tuple = ("auth", "proc", "flow")):
+                   observed_kinds: tuple = ("auth", "proc", "flow"), capped: set | None = None):
     """One chain. ``is_decoy``: a partial chain (random proper prefix) that never completes - a hard negative."""
     steps = tpl.window(length, rng)
     if is_decoy:
         steps = steps[: int(rng.integers(1, length))]
     ok_users, ok_w = _allowed_users(ctx, exclude_users)
+    capped = capped if capped is not None else set()   # users already in max_chains_per_user chains
     for _ in range(50):
         user = _pick(rng, ok_users, ok_w)
-        if ctx.primary_host[user] not in exclude_hosts:
+        if ctx.primary_host[user] not in exclude_hosts and user not in capped:
             break
     host = ctx.primary_host[user]
     chain_id = f"{int(rng.integers(0, 2**48)):012x}"
@@ -206,7 +207,7 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
         nu = user
         if "switch_user" in roles:
             cands = [x for x in ctx.host_users.get(host, [])
-                     if x != user and x in ctx.primary_host and x not in exclude_users]
+                     if x != user and x in ctx.primary_host and x not in exclude_users and x not in capped]
             nu = cands[int(rng.integers(len(cands)))] if cands else _pick(rng, ok_users, ok_w)
         kind = step["event_kind"]
         excl = exclude_hosts | {host}
@@ -275,11 +276,12 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
 def generate(ctx: Context, templates: list[Template], n_chains: int, window: tuple[int, int],
              lengths, gaps_h, familiar_probs, seed: int, exclude_hosts: set[str],
              exclude_users: frozenset = frozenset(), decoy_ratio: float = 0.0, split: str = "",
-             observed_kinds: tuple = ("auth", "proc", "flow")):
+             observed_kinds: tuple = ("auth", "proc", "flow"), max_chains_per_user: int | None = None):
     """``n_chains`` full chains plus ``decoy_ratio * n_chains`` decoys inside ``window`` (days, inclusive).
 
     Length x gap combinations whose expected span exceeds the window are skipped; chains whose realized
-    links leave the window are rejected.
+    links leave the window are rejected. ``max_chains_per_user`` caps how many chains a user may appear in
+    (activity-weighted sampling otherwise puts one hyperactive account into ~5% of all chains).
     """
     rng = np.random.default_rng(seed)
     t_lo, t_hi = (window[0] - 1) * DAY + 1, window[1] * DAY
@@ -289,6 +291,7 @@ def generate(ctx: Context, templates: list[Template], n_chains: int, window: tup
     if not combos:
         raise ValueError(f"no length x gap combination fits window {window}")
     n_full = tries = 0
+    per_user, capped = {}, set()
     while len(chains) < n_total and tries < n_total * 30:
         tries += 1
         decoy = n_full >= n_chains                    # full chains first, then decoys
@@ -304,10 +307,14 @@ def generate(ctx: Context, templates: list[Template], n_chains: int, window: tup
             continue
         start = int(rng.choice(st))                   # follows the real temporal distribution
         meta, r = generate_chain(ctx, tpl, L, start, g, fp, rng, exclude_hosts, exclude_users, is_decoy=decoy,
-                                 observed_kinds=observed_kinds)
+                                 observed_kinds=observed_kinds, capped=capped)
         if meta["start"] < t_lo or meta["end"] > t_hi:
             continue
         meta["split"] = split
+        for u in {l["user"] for l in meta["links"]}:
+            per_user[u] = per_user.get(u, 0) + 1
+            if max_chains_per_user and per_user[u] >= max_chains_per_user:
+                capped.add(u)
         chains.append(meta)
         n_full += not decoy
         for k in rows:

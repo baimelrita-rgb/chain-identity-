@@ -33,3 +33,4 @@ benchmark:
   decoy_ratio: 1.0
   # LANL flows end at day 30 (2 rows in days 31-58), so flow steps are unobserved in every split
   observed_kinds: [auth, proc]
+  max_chains_per_user: 3     # incl. identity-switch targets; avoids one hyperactive account in ~5% of chains

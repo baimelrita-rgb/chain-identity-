@@ -76,7 +76,8 @@ def main():
                                 exclude_hosts=excl_hosts | (used_hosts if split != "test" else set()),
                                 exclude_users=frozenset(used_users if split != "test" else ()),
                                 decoy_ratio=g["decoy_ratio"], split=split,
-                                observed_kinds=tuple(g["observed_kinds"]))
+                                observed_kinds=tuple(g["observed_kinds"]),
+                                max_chains_per_user=g.get("max_chains_per_user"))
         if split == "test":   # entity separation: test entities never appear in train/val chains
             used_users = {l["user"] for c in chains for l in c["links"]}
             # only foothold workstations (a chain's starting host) are separated: excluding every destination
