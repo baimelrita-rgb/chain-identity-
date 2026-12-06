@@ -52,7 +52,7 @@ def convert(raw: Path, kind: str, out: Path, max_day: int, min_day: int = 1) -> 
             rows_per_day[d] = rows_per_day.get(d, 0) + part.num_rows
         total += tbl.num_rows
         if total and total % 50_000_000 < tbl.num_rows:
-            print(f"  {kind}: {total:,} rows, day {max(rows_per_day)}, {time.time() - t0:.0f}s", flush=True)
+            print(f"  {kind}: {total:,} rows, day {pc.max(tbl['day']).as_py()}, {time.time() - t0:.0f}s", flush=True)
         if done:
             break
     for w in writers.values():
