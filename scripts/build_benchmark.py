@@ -15,6 +15,7 @@ scores/day=XX.parquet (point-detector scores of the injected stream = model inpu
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import shutil
 import time
@@ -76,6 +77,8 @@ def main():
         for k in all_rows:
             if len(rows[k]):
                 all_rows[k].append(rows[k])
+        del ctx, rows                    # free the window's context before building the next one
+        gc.collect()
     rows = {k: pd.concat(v, ignore_index=True) if v else pd.DataFrame() for k, v in all_rows.items()}
     save(out, all_chains, rows, {"seed": args.seed, "splits": data_cfg["split_days"], "grid": g,
                                  "templates_core": lib["core"], "held_out": lib["held_out_test_only"]})

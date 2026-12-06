@@ -63,8 +63,10 @@ class Context:
               exclude_hosts: list[str], seed: int = 0, n_donors: int = 300_000) -> "Context":
         c = duckdb.connect()
         c.execute("set enable_progress_bar=false")
+        c.execute("set memory_limit='5GB'")                       # spill instead of OOM on long histories
+        c.execute(f"set temp_directory='{lanl.parent / 'duckdb_tmp'}'")
         auth_h = _days(lanl / "auth", *hist_days)
-        c.execute(f"""create table e as select src_user u, src_host s, dst_host h, time
+        c.execute(f"""create view e as select src_user u, src_host s, dst_host h, time
                       from read_parquet({auth_h}) where src_user like 'U%' and orientation = 'LogOn'""")
         users = c.execute("select u, count(*) n from e group by u having n >= 50").df()
         prim = c.execute("""select u, arg_max(s, n) s from (select u, s, count(*) n from e group by u, s)
@@ -105,16 +107,19 @@ class Context:
                 where rk <= 50""").df(),
         }
         user_donors = donors["auth_user"].groupby(["src_user", "remote"]).indices
-        ut = c.execute(f"""select src_user u, list(time order by time) ts from read_parquet({auth_d})
-                           where src_user like 'U%' and orientation = 'LogOn' group by src_user""").df()
-        user_times = {u: np.asarray(ts, dtype=np.int64) for u, ts in zip(ut.u, ut.ts)}
-        host_times = {}
-        for kind, sql in (("proc", f"""select host h, list(time order by time) ts from {_src(lanl / 'proc', *donor_days)}
-                                       where action = 'Start' and user like 'U%' group by host"""),
-                          ("flow", f"""select src_host h, list(time order by time) ts from {_src(lanl / 'flows', *donor_days)}
-                                       group by src_host""")):
-            ht = c.execute(sql).df()
-            host_times[kind] = {h: np.asarray(ts, dtype=np.int64) for h, ts in zip(ht.h, ht.ts)}
+        def grouped_times(src: str, key: str, where: str) -> dict:
+            """{key: sorted int64 times} built from two flat numpy fetches (no per-row Python objects)."""
+            keys = c.execute(f"select {key} k, count(*) n from {src} where {where} group by k order by k").df()
+            if keys.empty:
+                return {}
+            ts = c.execute(f"select time from {src} where {where} order by {key}, time").fetchnumpy()["time"]
+            ts = np.asarray(ts, dtype=np.int64)
+            bounds = np.r_[0, np.cumsum(keys.n.to_numpy())]
+            return {k: ts[bounds[i]:bounds[i + 1]] for i, k in enumerate(keys.k)}
+
+        user_times = grouped_times(f"read_parquet({auth_d})", "src_user", "src_user like 'U%' and orientation = 'LogOn'")
+        host_times = {"proc": grouped_times(_src(lanl / "proc", *donor_days), "host", "action = 'Start' and user like 'U%'"),
+                      "flow": grouped_times(_src(lanl / "flows", *donor_days), "src_host", "true")}
         by_host = {"proc": donors["proc"].groupby("host").indices,
                    "flow": donors["flow"].groupby("src_host").indices}
         return cls(users=users.u.to_numpy(), user_weight=np.sqrt(users.n.to_numpy(float)),
