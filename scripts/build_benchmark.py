@@ -4,7 +4,8 @@
 
 Windows (configs/data.yaml): test = 8-30 (redteam period), train = 31-54, val = 55-58; days 1-7 warm-up.
   * test chains use all core templates (incl. held-out ones); train/val chains never use held-out templates
-  * users and hosts that appear in test chains are excluded from train/val chains (entity separation)
+  * users and foothold hosts of test chains are excluded from train/val chains (entity separation; shared
+    servers are not excluded - see the comment in main)
   * every split gets decoys (partial chains that never complete) as hard negatives
   * all chains are injected into ONE auth stream, re-scored by the point detector (history-only), and each
     link's realized signal is stored as a percentile of benign validation scores of the clean stream
@@ -69,7 +70,10 @@ def main():
                                 observed_kinds=tuple(g["observed_kinds"]))
         if split == "test":   # entity separation: test entities never appear in train/val chains
             used_users = {l["user"] for c in chains for l in c["links"]}
-            used_hosts = {h for c in chains for l in c["links"] for h in (l["src"], l["dst"])}
+            # only foothold hosts (a chain's starting workstation) are separated: excluding every destination
+            # would remove the shared servers (DCs, file servers) that almost all users touch and leave train/val
+            # with rare destinations only - a split artifact (seed 0: median dst had 8 users vs 27.7k in test)
+            used_hosts = {c["links"][0]["src"] for c in chains}
         n_dec = sum(c["is_decoy"] for c in chains)
         log(f"[{split}] {len(chains) - n_dec} chains + {n_dec} decoys; lengths "
             f"{pd.Series([c['length'] for c in chains if not c['is_decoy']]).value_counts().sort_index().to_dict()}")
@@ -111,7 +115,8 @@ def main():
     full = links[~links.is_decoy]
     summary = {
         "seed": args.seed,
-        "chains": pd.DataFrame(all_chains).groupby(["split", "is_decoy"]).size().rename(lambda x: str(x)).to_dict(),
+        "chains": {f"{s}/{'decoy' if d else 'full'}": int(n) for (s, d), n in
+                   pd.DataFrame(all_chains).groupby(["split", "is_decoy"]).size().items()},
         "auth_links_scored": int(links.score.notna().sum()),
         "auth_links_total": int((links.kind == "auth").sum()),
         "observed_fraction_by_kind": links.groupby("kind")["observed"].mean().round(3).to_dict(),
