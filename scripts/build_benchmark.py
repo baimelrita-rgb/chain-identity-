@@ -38,10 +38,19 @@ def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
 
 
+def split_parity(chains) -> pd.DataFrame:
+    """Per-split composition of auth links; train/val should match test (no split artifact to learn)."""
+    a = pd.DataFrame([{**l, "split": c["split"]} for c in chains if not c["is_decoy"] for l in c["links"]
+                      if l["kind"] == "auth"])
+    return a.assign(self_link=a.src == a.dst).groupby("split")[["familiar", "self_link"]].mean().round(3)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="data/benchmark")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="generate chains only and print per-split link composition (split-parity check)")
     ap.add_argument("--keep-auth", action="store_true", help="keep the injected auth stream copy (~5 GB)")
     args = ap.parse_args()
     data_cfg = yaml.safe_load(open("configs/data.yaml"))["lanl"]
@@ -70,11 +79,16 @@ def main():
                                 observed_kinds=tuple(g["observed_kinds"]))
         if split == "test":   # entity separation: test entities never appear in train/val chains
             used_users = {l["user"] for c in chains for l in c["links"]}
-            # only foothold hosts (a chain's starting workstation) are separated: excluding every destination
+            # only foothold workstations (a chain's starting host) are separated: excluding every destination
             # would remove the shared servers (DCs, file servers) that almost all users touch and leave train/val
             # with rare destinations only - a split artifact (seed 0: median dst had 8 users vs 27.7k in test)
-            used_hosts = {c["links"][0]["src"] for c in chains}
+            # a user's most frequent source host is often itself a shared server, so only workstation-like
+            # footholds (<= 10 distinct users in history) are separated
+            used_hosts = {h for h in (c["links"][0]["src"] for c in chains)
+                          if len(ctx.host_users.get(h, ())) <= 10}
         n_dec = sum(c["is_decoy"] for c in chains)
+        if split == "test":
+            log(f"[test] separated: {len(used_users)} users, {len(used_hosts)} foothold workstations")
         log(f"[{split}] {len(chains) - n_dec} chains + {n_dec} decoys; lengths "
             f"{pd.Series([c['length'] for c in chains if not c['is_decoy']]).value_counts().sort_index().to_dict()}")
         all_chains += chains
@@ -84,6 +98,10 @@ def main():
         del ctx, rows                    # free the window's context before building the next one
         gc.collect()
     rows = {k: pd.concat(v, ignore_index=True) if v else pd.DataFrame() for k, v in all_rows.items()}
+    parity = split_parity(all_chains)
+    log("split parity (full chains, auth links):\n" + parity.to_string())
+    if args.dry_run:
+        return
     save(out, all_chains, rows, {"seed": args.seed, "splits": data_cfg["split_days"], "grid": g,
                                  "templates_core": lib["core"], "held_out": lib["held_out_test_only"]})
 
