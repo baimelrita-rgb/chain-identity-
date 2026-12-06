@@ -98,10 +98,10 @@ class Context:
                 and orientation = 'LogOn' and src_host = dst_host using sample {n_donors} rows (reservoir, {seed})""").df(),
             # same-host replay pools: up to 50 real events per host
             "proc": c.execute(f"""select * exclude (rk) from (select *, row_number() over (partition by host
-                order by hash(time, process, {seed})) rk from read_parquet({_days(lanl / 'proc', *donor_days)})
+                order by hash(time, process, {seed})) rk from {_src(lanl / 'proc', *donor_days)}
                 where action = 'Start' and user like 'U%') where rk <= 50""").df(),
             "flow": c.execute(f"""select * exclude (rk) from (select *, row_number() over (partition by src_host
-                order by hash(time, dst_host, {seed})) rk from read_parquet({_days(lanl / 'flows', *donor_days)}))
+                order by hash(time, dst_host, {seed})) rk from {_src(lanl / 'flows', *donor_days)})
                 where rk <= 50""").df(),
         }
         user_donors = donors["auth_user"].groupby(["src_user", "remote"]).indices
@@ -109,9 +109,9 @@ class Context:
                            where src_user like 'U%' and orientation = 'LogOn' group by src_user""").df()
         user_times = {u: np.asarray(ts, dtype=np.int64) for u, ts in zip(ut.u, ut.ts)}
         host_times = {}
-        for kind, sql in (("proc", f"""select host h, list(time order by time) ts from read_parquet({_days(lanl / 'proc', *donor_days)})
+        for kind, sql in (("proc", f"""select host h, list(time order by time) ts from {_src(lanl / 'proc', *donor_days)}
                                        where action = 'Start' and user like 'U%' group by host"""),
-                          ("flow", f"""select src_host h, list(time order by time) ts from read_parquet({_days(lanl / 'flows', *donor_days)})
+                          ("flow", f"""select src_host h, list(time order by time) ts from {_src(lanl / 'flows', *donor_days)}
                                        group by src_host""")):
             ht = c.execute(sql).df()
             host_times[kind] = {h: np.asarray(ts, dtype=np.int64) for h, ts in zip(ht.h, ht.ts)}
@@ -122,6 +122,12 @@ class Context:
                    host_users=dict(zip(hu.h, hu.us)), host_pop=(pop.h.to_numpy(), pop.n.to_numpy(float)),
                    profiles=profiles, global_profile=glob / glob.sum(), donors=donors,
                    sd_pairs=sd_pairs, user_donors=user_donors, by_host=by_host, user_times=user_times, host_times=host_times, start_times=donors["auth_remote"].time.to_numpy())
+
+
+def _src(d: Path, a: int, b: int) -> str:
+    """FROM-clause for days a..b; an empty relation with the right schema if no day has data."""
+    days = _days(d, a, b)
+    return f"read_parquet({days})" if days != "[]" else f"(select * from '{d}/day=01.parquet' limit 0)"
 
 
 def _pick(rng, arr, w=None):
@@ -164,7 +170,8 @@ def _familiar_from(ctx: Context, user: str, src: str, exclude: set[str]):
 
 def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: float,
                    familiar_prob: float, rng: np.random.Generator, exclude_hosts: set[str],
-                   exclude_users: frozenset = frozenset(), is_decoy: bool = False):
+                   exclude_users: frozenset = frozenset(), is_decoy: bool = False,
+                   observed_kinds: tuple = ("auth", "proc", "flow")):
     """One chain. ``is_decoy``: a partial chain (random proper prefix) that never completes - a hard negative."""
     steps = tpl.window(length, rng)
     if is_decoy:
@@ -198,7 +205,9 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
             dst = _pick(rng, fh, fw)            # familiar edge (move, or valid-account use of a usual server)
         else:
             dst = host
-        tt = replay_time(ctx, nu, t, rng, kind=kind, host=host)   # proc/flow: the host's own activity times
+        # kinds outside ``observed_kinds`` are never emitted (e.g. LANL flows stop after day 30, so flows are
+        # unobserved in every split to avoid a train/test modality asymmetry)
+        tt = replay_time(ctx, nu, t, rng, kind=kind, host=host) if kind in observed_kinds else None
         observed = tt is not None
         if not observed:                                 # step happened, telemetry missed it
             tt, ev = int(t), None
@@ -245,7 +254,8 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
 
 def generate(ctx: Context, templates: list[Template], n_chains: int, window: tuple[int, int],
              lengths, gaps_h, familiar_probs, seed: int, exclude_hosts: set[str],
-             exclude_users: frozenset = frozenset(), decoy_ratio: float = 0.0, split: str = ""):
+             exclude_users: frozenset = frozenset(), decoy_ratio: float = 0.0, split: str = "",
+             observed_kinds: tuple = ("auth", "proc", "flow")):
     """``n_chains`` full chains plus ``decoy_ratio * n_chains`` decoys inside ``window`` (days, inclusive).
 
     Length x gap combinations whose expected span exceeds the window are skipped; chains whose realized
@@ -273,7 +283,8 @@ def generate(ctx: Context, templates: list[Template], n_chains: int, window: tup
         if not len(st):
             continue
         start = int(rng.choice(st))                   # follows the real temporal distribution
-        meta, r = generate_chain(ctx, tpl, L, start, g, fp, rng, exclude_hosts, exclude_users, is_decoy=decoy)
+        meta, r = generate_chain(ctx, tpl, L, start, g, fp, rng, exclude_hosts, exclude_users, is_decoy=decoy,
+                                 observed_kinds=observed_kinds)
         if meta["start"] < t_lo or meta["end"] > t_hi:
             continue
         meta["split"] = split

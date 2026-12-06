@@ -64,7 +64,8 @@ def main():
                                 g["familiar_probs"], seed=args.seed * 10 + i,
                                 exclude_hosts=excl_hosts | (used_hosts if split != "test" else set()),
                                 exclude_users=frozenset(used_users if split != "test" else ()),
-                                decoy_ratio=g["decoy_ratio"], split=split)
+                                decoy_ratio=g["decoy_ratio"], split=split,
+                                observed_kinds=tuple(g["observed_kinds"]))
         if split == "test":   # entity separation: test entities never appear in train/val chains
             used_users = {l["user"] for c in chains for l in c["links"]}
             used_hosts = {h for c in chains for l in c["links"] for h in (l["src"], l["dst"])}

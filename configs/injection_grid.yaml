@@ -17,6 +17,8 @@ defaults:
   n_users: 2
   n_hosts: 5
   decoy_ratio: 1.0
+  # LANL flows end at day 30 (2 rows in days 31-58), so flow steps are unobserved in every split
+  observed_kinds: [auth, proc]
   admin_overlap: low
 chains_per_cell: 50
 held_out_templates: 0.25                         # fraction of templates seen only in test (E7)
@@ -29,3 +31,5 @@ benchmark:
   gaps_h: [6, 12, 24, 72, 168, 336, 504]
   familiar_probs: [0.0, 0.5, 0.9, 1.0]
   decoy_ratio: 1.0
+  # LANL flows end at day 30 (2 rows in days 31-58), so flow steps are unobserved in every split
+  observed_kinds: [auth, proc]
