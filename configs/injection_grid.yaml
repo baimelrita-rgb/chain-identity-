@@ -20,3 +20,12 @@ defaults:
   admin_overlap: low
 chains_per_cell: 50
 held_out_templates: 0.25                         # fraction of templates seen only in test (E7)
+
+# Full benchmark (scripts/build_benchmark.py, split option 1). Combinations whose span gap*(length-1)
+# exceeds 90% of the split window are skipped automatically (e.g. no 8-link chain with 21-day gaps).
+benchmark:
+  n_chains: {test: 2000, train: 3000, val: 300}
+  lengths: [3, 4, 5, 6, 7, 8]
+  gaps_h: [6, 12, 24, 72, 168, 336, 504]
+  familiar_probs: [0.0, 0.5, 0.9, 1.0]
+  decoy_ratio: 1.0

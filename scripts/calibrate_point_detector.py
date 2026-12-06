@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python scripts/calibrate_point_detector.py [--scores data/processed/lanl/scores]
 
-Threshold tau is set on validation days (9-12) with redteam events removed, for several alert budgets
+Splits come from configs/data.yaml. Threshold tau is set on the validation days with redteam events removed, for several alert budgets
 (alerts per day). Reports, per split, how many redteam events the detector catches at each tau, plus the
 percentile of each redteam event within the normal score distribution. Writes runs/point_detector.json,
 which the injector uses (score percentiles -> signal strength; tau -> "sub-threshold").
@@ -15,7 +15,9 @@ from pathlib import Path
 
 import duckdb
 
-SPLITS = {"train": (2, 8), "val": (9, 12), "test": (13, 30)}   # day 1 = warm-up (no history)
+import yaml
+
+SPLITS = {k: tuple(v) for k, v in yaml.safe_load(open("configs/data.yaml"))["lanl"]["split_days"].items()}
 BUDGETS = [1000, 100, 10]                                         # alerts per day on benign traffic
 PCTS = [0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99, 0.999, 0.9999]
 

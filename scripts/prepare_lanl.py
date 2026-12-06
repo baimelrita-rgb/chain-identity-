@@ -22,7 +22,7 @@ from chainid.lanl import COLUMNS, DAY
 INT_COLS = {"time", "duration", "protocol", "packets", "bytes"}
 
 
-def convert(raw: Path, kind: str, out: Path, max_day: int) -> dict:
+def convert(raw: Path, kind: str, out: Path, max_day: int, min_day: int = 1) -> dict:
     out_dir = out / kind
     out_dir.mkdir(parents=True, exist_ok=True)
     cols = COLUMNS[kind]
@@ -43,6 +43,8 @@ def convert(raw: Path, kind: str, out: Path, max_day: int) -> dict:
             tbl = tbl.filter(pc.less_equal(tbl["day"], max_day))
             done = True
         for d in pc.unique(tbl["day"]).to_pylist():
+            if d < min_day:
+                continue
             part = tbl.filter(pc.equal(tbl["day"], d)).drop_columns(["day"])
             if d not in writers:
                 writers[d] = pq.ParquetWriter(out_dir / f"day={d:02d}.parquet", part.schema, compression="zstd")
@@ -63,6 +65,7 @@ def main():
     ap.add_argument("--raw", default="data/raw/lanl")
     ap.add_argument("--out", default="data/processed/lanl")
     ap.add_argument("--max-day", type=int, default=30)
+    ap.add_argument("--min-day", type=int, default=1, help="only write days >= min-day (file is still read from the start)")
     ap.add_argument("--kinds", nargs="+", default=["redteam", "dns", "auth", "proc", "flows"])
     args = ap.parse_args()
     raw, out = Path(args.raw), Path(args.out)
@@ -70,7 +73,11 @@ def main():
     stats = json.loads(stats_path.read_text()) if stats_path.exists() else {}
     for kind in args.kinds:
         print(f"converting {kind} ...", flush=True)
-        stats[kind] = convert(raw, kind, out, args.max_day)
+        new = convert(raw, kind, out, args.max_day, args.min_day)
+        if kind in stats and args.min_day > 1:          # merge per-day counts with earlier runs
+            new["rows_per_day"] = {**stats[kind]["rows_per_day"], **new["rows_per_day"]}
+            new["rows"] = sum(new["rows_per_day"].values())
+        stats[kind] = new
         stats_path.write_text(json.dumps(stats, indent=1))
         print(f"  done: {stats[kind]['rows']:,} rows in {stats[kind]['seconds']}s", flush=True)
 

@@ -163,9 +163,18 @@ def _familiar_from(ctx: Context, user: str, src: str, exclude: set[str]):
 
 
 def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: float,
-                   familiar_prob: float, rng: np.random.Generator, exclude_hosts: set[str]):
+                   familiar_prob: float, rng: np.random.Generator, exclude_hosts: set[str],
+                   exclude_users: frozenset = frozenset(), is_decoy: bool = False):
+    """One chain. ``is_decoy``: a partial chain (random proper prefix) that never completes - a hard negative."""
     steps = tpl.window(length, rng)
-    user = _pick(rng, ctx.users, ctx.user_weight)
+    if is_decoy:
+        steps = steps[: int(rng.integers(1, length))]
+    ok_users = ctx.users if not exclude_users else ctx.users[~np.isin(ctx.users, list(exclude_users))]
+    ok_w = ctx.user_weight if not exclude_users else ctx.user_weight[~np.isin(ctx.users, list(exclude_users))]
+    for _ in range(50):
+        user = _pick(rng, ok_users, ok_w)
+        if ctx.primary_host[user] not in exclude_hosts:
+            break
     host = ctx.primary_host[user]
     chain_id = f"{int(rng.integers(0, 2**48)):012x}"
     t, links, rows = start, [], {"auth": [], "proc": [], "flow": []}
@@ -173,8 +182,9 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
         roles = default_constraints(step["technique"])
         nu = user
         if "switch_user" in roles:
-            cands = [x for x in ctx.host_users.get(host, []) if x != user and x in ctx.primary_host]
-            nu = cands[int(rng.integers(len(cands)))] if cands else _pick(rng, ctx.users, ctx.user_weight)
+            cands = [x for x in ctx.host_users.get(host, [])
+                     if x != user and x in ctx.primary_host and x not in exclude_users]
+            nu = cands[int(rng.integers(len(cands)))] if cands else _pick(rng, ok_users, ok_w)
         kind = step["event_kind"]
         excl = exclude_hosts | {host}
         fh, fw = _familiar_from(ctx, nu, host, excl)
@@ -225,7 +235,8 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
             host = dst
         t = int(tt + gap_h * HOUR * rng.uniform(0.5, 1.5))
     links.sort(key=lambda l: l["t"])
-    meta = {"chain_id": chain_id, "template_id": tpl.id, "length": length, "gap_hours": gap_h,
+    meta = {"chain_id": chain_id, "template_id": tpl.id, "length": len(links), "template_window": length,
+            "is_decoy": is_decoy, "gap_hours": gap_h,
             "familiar_prob": familiar_prob, "start": links[0]["t"], "end": links[-1]["t"],
             "n_users": len({l["user"] for l in links}),
             "n_hosts": len({l["src"] for l in links} | {l["dst"] for l in links}), "links": links}
@@ -233,27 +244,41 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
 
 
 def generate(ctx: Context, templates: list[Template], n_chains: int, window: tuple[int, int],
-             lengths, gaps_h, familiar_probs, seed: int, exclude_hosts: set[str]):
+             lengths, gaps_h, familiar_probs, seed: int, exclude_hosts: set[str],
+             exclude_users: frozenset = frozenset(), decoy_ratio: float = 0.0, split: str = ""):
+    """``n_chains`` full chains plus ``decoy_ratio * n_chains`` decoys inside ``window`` (days, inclusive).
+
+    Length x gap combinations whose expected span exceeds the window are skipped; chains whose realized
+    links leave the window are rejected.
+    """
     rng = np.random.default_rng(seed)
     t_lo, t_hi = (window[0] - 1) * DAY + 1, window[1] * DAY
     chains, rows = [], {"auth": [], "proc": [], "flow": []}
-    tries = 0
-    while len(chains) < n_chains and tries < n_chains * 20:
+    n_total = n_chains + int(round(decoy_ratio * n_chains))
+    combos = [(L, g) for L in lengths for g in gaps_h if g * (L - 1) * HOUR <= 0.9 * (t_hi - t_lo)]
+    if not combos:
+        raise ValueError(f"no length x gap combination fits window {window}")
+    n_full = tries = 0
+    while len(chains) < n_total and tries < n_total * 30:
         tries += 1
-        L, g, fp = int(rng.choice(lengths)), float(rng.choice(gaps_h)), float(rng.choice(familiar_probs))
+        decoy = n_full >= n_chains                    # full chains first, then decoys
+        L, g = combos[int(rng.integers(len(combos)))]
+        fp = float(rng.choice(familiar_probs))
         cands = [t for t in templates if len(t.steps) >= L]
-        tpl = cands[int(rng.integers(len(cands)))]
-        span = g * (L - 1) * 1.5 * HOUR
-        if span > t_hi - t_lo:
+        if not cands:
             continue
+        tpl = cands[int(rng.integers(len(cands)))]
+        span = g * (L - 1) * HOUR
         st = ctx.start_times[(ctx.start_times >= t_lo + 12 * HOUR) & (ctx.start_times <= t_hi - span)]
         if not len(st):
             continue
         start = int(rng.choice(st))                   # follows the real temporal distribution
-        meta, r = generate_chain(ctx, tpl, L, start, g, fp, rng, exclude_hosts)
+        meta, r = generate_chain(ctx, tpl, L, start, g, fp, rng, exclude_hosts, exclude_users, is_decoy=decoy)
         if meta["start"] < t_lo or meta["end"] > t_hi:
             continue
+        meta["split"] = split
         chains.append(meta)
+        n_full += not decoy
         for k in rows:
             for ev in r[k]:
                 ev["chain_id"] = meta["chain_id"]
@@ -261,7 +286,7 @@ def generate(ctx: Context, templates: list[Template], n_chains: int, window: tup
     return chains, {k: pd.DataFrame(v) for k, v in rows.items()}
 
 
-def write_injected(lanl: Path, out: Path, auth_inj: pd.DataFrame, max_day: int = 30) -> None:
+def write_injected(lanl: Path, out: Path, auth_inj: pd.DataFrame, max_day: int = 58) -> None:
     """Real auth stream + injected auth events, one parquet per day (unchanged days symlinked)."""
     d = out / "auth"
     d.mkdir(parents=True, exist_ok=True)
