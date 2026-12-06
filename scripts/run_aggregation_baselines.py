@@ -11,8 +11,9 @@ x = score - k (k = benign percentile), so the accumulators only need the top few
 Alerting unit = entity-day: an entity alerts on a day if its accumulator crosses h at any event that
 day. h is calibrated on the CLEAN stream, validation days (55-58), for a budget of B alerting
 entity-days per day; the realized benign rate on the clean test period (8-30) is also reported.
-A chain is detected at the first link (u, t) whose entity's accumulator at t is >= h; DPR = index of
-that link / chain length.
+A chain is detected at the first link (u, t) whose entity's accumulator at t is >= h while the same
+entity WITHOUT the chain (clean stream) is still < h - i.e. the alert is attributable to the chain;
+DPR = index of that link / chain length.
 
 Protocol (--protocol):
   * isolated (default): accumulator = clean-stream value + contributions of THIS chain's own links only,
@@ -187,16 +188,20 @@ def main():
                 ed = pd.DataFrame({"e": A_c.e, "d": day_c, "s": s_c}).groupby(["e", "d"]).s.max().reset_index()
                 val_max = np.sort(ed.s[(ed.d >= va) & (ed.d <= vb)].to_numpy())[::-1]
                 test_ed = ed[(ed.d >= ta) & (ed.d <= tb)]
+                base = A_c.query(stat, p, le, lt)          # the entity without this chain (clean stream)
                 if args.protocol == "shared":
                     s_l = A_i.query(stat, p, le, lt)
                 else:
-                    s_l = A_c.query(stat, p, le, lt) + own_contribution(pairs, ent, stat, p, k, len(links))
+                    s_l = base + own_contribution(pairs, ent, stat, p, k, len(links))
                 for B in BUDGETS:
                     n = B * (vb - va + 1)
                     h = val_max[n - 1] if len(val_max) >= n else 0.0
                     h = max(h, 1e-9)
                     fp_test = float((test_ed.s >= h).sum() / (tb - ta + 1))
-                    hit = links.assign(hit=s_l >= h)
+                    # attributable detection only: the chain must push the entity over h; an entity that is
+                    # already alerting on benign traffic alone (seed 0: 11 central servers alert every test
+                    # day and receive 51% of chain links) gives no credit
+                    hit = links.assign(hit=(s_l >= h) & (base < h))
                     first = hit[hit.hit].groupby("chain_id").t.min()
                     rec = {}
                     for (sp, dec), lt_by in groups.items():
