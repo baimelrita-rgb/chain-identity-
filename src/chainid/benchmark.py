@@ -173,6 +173,18 @@ def _familiar_from(ctx: Context, user: str, src: str, exclude: set[str]):
     return hosts[ok], w[ok] * sd_w        # common for the user AND common from this source host
 
 
+def _allowed_users(ctx: Context, exclude_users: frozenset):
+    """Users (and sampling weights) not in ``exclude_users``; cached per exclusion set (string isin is slow)."""
+    if not exclude_users:
+        return ctx.users, ctx.user_weight
+    cache = ctx.__dict__.setdefault("_allowed_cache", {})
+    key = id(exclude_users)
+    if key not in cache:
+        m = np.fromiter((u not in exclude_users for u in ctx.users), bool, len(ctx.users))
+        cache[key] = (exclude_users, ctx.users[m], ctx.user_weight[m])   # keep a ref so id() stays valid
+    return cache[key][1:]
+
+
 def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: float,
                    familiar_prob: float, rng: np.random.Generator, exclude_hosts: set[str],
                    exclude_users: frozenset = frozenset(), is_decoy: bool = False,
@@ -181,8 +193,7 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
     steps = tpl.window(length, rng)
     if is_decoy:
         steps = steps[: int(rng.integers(1, length))]
-    ok_users = ctx.users if not exclude_users else ctx.users[~np.isin(ctx.users, list(exclude_users))]
-    ok_w = ctx.user_weight if not exclude_users else ctx.user_weight[~np.isin(ctx.users, list(exclude_users))]
+    ok_users, ok_w = _allowed_users(ctx, exclude_users)
     for _ in range(50):
         user = _pick(rng, ok_users, ok_w)
         if ctx.primary_host[user] not in exclude_hosts:
@@ -203,8 +214,12 @@ def generate_chain(ctx: Context, tpl: Template, length: int, start: int, gap_h: 
         if "move" in roles and not (len(fh) and rng.random() < familiar_prob):
             # move to a host the user never used, by popularity
             ph, pw = ctx.host_pop
-            known = ctx.familiar.get(nu, (np.array([]),))[0]
-            mask = ~np.isin(ph, np.concatenate([known, list(excl)]))
+            if "_host_pos" not in ctx.__dict__:       # host -> index in host_pop, built once
+                ctx._host_pos = {h: i for i, h in enumerate(ph.tolist())}
+            pos = ctx._host_pos
+            mask = np.ones(len(ph), bool)
+            bad = set(ctx.familiar.get(nu, (np.array([]),))[0].tolist()) | excl
+            mask[[pos[h] for h in bad if h in pos]] = False
             dst = _pick(rng, ph[mask], pw[mask])
         elif len(fh) and (kind != "proc"):
             dst = _pick(rng, fh, fw)            # familiar edge (move, or valid-account use of a usual server)
