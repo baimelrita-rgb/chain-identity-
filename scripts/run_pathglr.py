@@ -63,12 +63,15 @@ def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[Evidence
         neg = c.execute(f"select {cols} from read_parquet({files(kind, ta, tb)}) "
                         f"using sample {n_neg} rows (reservoir, {seed})").df()
         em.fit(kind, pos, neg)
+        hold = c.execute(f"select {cols} from read_parquet({files(kind, ta, tb)}) "
+                         f"using sample {n_neg} rows (reservoir, {seed + 1})").df()
+        log_e0 = em.normalize(kind, hold)            # E_0[e^lam] = 1 on held-out benign train-day events
         vneg = c.execute(f"select {cols} from read_parquet({files(kind, va, vb)}) "
                          f"using sample 200000 rows (reservoir, {seed})").df()
         vpos = links[(links.split == "val") & (links.kind == kind) & links.score.notna()]
         ln, lp = em.llr(kind, vneg), em.llr(kind, vpos)
         from sklearn.metrics import roc_auc_score
-        diag[kind] = {"n_pos_train": len(pos), "n_neg_train": len(neg),
+        diag[kind] = {"n_pos_train": len(pos), "n_neg_train": len(neg), "log_E0_exp_lam_before_norm": round(log_e0, 3),
                       "val_benign_mean_llr": round(float(ln.mean()), 3),
                       "val_benign_frac_llr_gt0": round(float((ln > 0).mean()), 4),
                       "val_chain_mean_llr": round(float(lp.mean()), 3),
@@ -205,8 +208,9 @@ def main():
         log(f"building day cache ({vocab.nu:,} users, {len(vocab.hosts):,} hosts, {len(cev):,} chain events)")
         build_cache(cache, vocab, em, cev, chain_idx)
     configs = [{"name": "point(lam)", "mode": POINT}, {"name": "user-CUSUM(lam)", "mode": USER_CUSUM}]
+    configs += [{"name": "path-GLR a=0 (no branching cost)", "mode": PATH, "alpha": 0.0, "beta": 1.0}]
     configs += [{"name": f"path-GLR a={a} b={b}", "mode": PATH, "alpha": a, "beta": b}
-                for a in [0.0, 0.5, 1.0] for b in [0.0, 1.0, 2.0, 4.0]]
+                for a in [1.0, 1.5, 2.0] for b in [0.0, 1.0, 2.0]]
     rows = []
     for cfg in configs:
         r = evaluate(cfg, cache, vocab, cev, links, len(chain_idx))

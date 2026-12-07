@@ -8,14 +8,15 @@ continues from an entity touched by its predecessor:
   * host continuation  e.src_host == e'.dst_host (the attacker acts from where it logged on)
 The path statistic is a CUSUM-style generalized likelihood ratio, maximized over all paths ending at e:
 
-    W(e) = lam(e) + max(0, max_{n in {user(e), src(e)}} [ M_n - alpha * log(1 + k_n) - beta ])
+    W(e) = lam(e) + max(0, max_{n in {user(e), src(e)}} [ M_n - alpha * log((1 + k_n)(2 + k_n)) - beta ])
 
 where M_n is the best path value written to node n within the horizon H, and k_n is the number of events
-that touched n since that write. The penalty is the log of the branching factor: under the benign
-hypothesis a path through a busy server could have continued through any of the k_n events touching it,
-so the transition likelihood ratio is ~1/(1+k_n). With alpha = 1 and calibrated lam, the sum over benign
-continuations of the path likelihood ratio stays a supermartingale-like quantity, so by Ville's inequality
-P(any benign path reaches W >= h) <= e^{-h} per path start (the paper's false-alarm bound). Busy entities
+that touched n since that write. The penalty is the log of an inverse transition prior: under the benign
+hypothesis a path could have continued through any of the events touching n, and giving the (k+1)-th of
+them prior mass 1/((k+1)(k+2)) (which sums to 1) makes the path likelihood ratio, summed over all
+continuations, a supermartingale whenever E_0[e^lam] <= 1 (enforced by ``EvidenceModel`` normalization).
+With alpha >= 1, Ville's inequality then gives P(any benign path from a given start reaches W >= h)
+<= e^{-h} (the paper's false-alarm bound; alerts/day <= events/day * e^{-h}). Busy entities
 (the failure mode of per-entity accumulation, see docs/RESULTS_GO_NOGO.md) pay a large hop cost; quiet
 workstations a small one. After e, if W(e) > 0, W(e) is written to user(e), dst_host(e) and dst_user(e).
 
@@ -39,10 +40,18 @@ NEVER = np.iinfo(np.int32).max
 
 
 @njit(cache=True)
+def _pen(k):
+    """Successor-choice cost log((k+1)(k+2)): k = events that touched the node since the path reached it.
+    sum_k 1/((k+1)(k+2)) = 1, so the transition likelihood ratios of all possible continuations sum to <= 1
+    (needed for the Ville bound; log(1+k) alone is not summable and lets benign paths grow without bound)."""
+    return np.log((k + 1.0) * (k + 2.0))
+
+
+@njit(cache=True)
 def _read(n, t, Mval, Mt, Mcnt, C, alpha, beta, H):
     if n < 0 or Mval[n] <= 0.0 or t - Mt[n] > H:
         return 0.0
-    return Mval[n] - alpha * np.log1p(C[n] - Mcnt[n]) - beta
+    return Mval[n] - alpha * _pen(C[n] - Mcnt[n]) - beta
 
 
 @njit(cache=True)
@@ -58,7 +67,7 @@ def _sh_read(c, n, t, sh_node, sh_val, sh_t, sh_cnt, sh_len, C, alpha, beta, H):
     best = 0.0
     for i in range(sh_len[c]):
         if sh_node[c, i] == n and sh_val[c, i] > 0.0 and t - sh_t[c, i] <= H:
-            v = sh_val[c, i] - alpha * np.log1p(C[n] - sh_cnt[c, i]) - beta
+            v = sh_val[c, i] - alpha * _pen(C[n] - sh_cnt[c, i]) - beta
             if v > best:
                 best = v
     return best

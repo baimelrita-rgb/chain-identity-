@@ -8,7 +8,7 @@ transferable to held-out templates.
 
 Because the classes are re-sampled, the classifier's logit is log p1/p0 + log(n_pos / n_neg); subtracting
 the sampling log-odds gives the likelihood ratio itself (the prior P(attack) is NOT folded in - the path
-statistic's threshold plays that role).
+statistic's threshold plays that role). ``normalize`` then enforces E_0[e^lam] = 1 empirically.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ FEATURES = {
 class EvidenceModel:
     def __init__(self, seed: int = 0):
         self.seed = seed
-        self.models, self.offset = {}, {}
+        self.models, self.offset, self.norm = {}, {}, {}
 
     def _X(self, kind: str, df: pd.DataFrame) -> np.ndarray:
         return df[FEATURES[kind]].astype(float).to_numpy()
@@ -43,7 +43,17 @@ class EvidenceModel:
         self.offset[kind] = float(np.log(len(pos) / len(neg)))
         return self
 
+    def normalize(self, kind: str, benign: pd.DataFrame) -> float:
+        """Shift lam so that E_0[e^lam] = 1 on a held-out benign sample (supermartingale condition of the
+        path statistic). Returns log E_0[e^lam] before the shift (0 for a perfectly calibrated model)."""
+        self.norm[kind] = 0.0
+        lam = self.llr(kind, benign)
+        z = float(np.log(np.mean(np.exp(np.minimum(lam, 50.0)))))
+        self.norm[kind] = z
+        return z
+
     def llr(self, kind: str, df: pd.DataFrame) -> np.ndarray:
         if len(df) == 0:
             return np.zeros(0)
-        return self.models[kind].decision_function(self._X(kind, df)) - self.offset[kind]
+        return (self.models[kind].decision_function(self._X(kind, df)) - self.offset[kind]
+                - self.norm.get(kind, 0.0))

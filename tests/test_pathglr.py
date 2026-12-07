@@ -24,7 +24,8 @@ def test_path_accumulates_across_host_move_and_identity():
     e.feed(*ev([[100, U0, H_WS, H_X, -1, 2.0, 0, 0],
                 [200, U0, H_X, H_Y, -1, 2.0, 0, 1],
                 [300, U1, H_Y, H_Y, -1, 2.0, 0, 2]]))
-    assert np.allclose(e.out_W, [2.0, 4.0, 6.0])         # quiet nodes: no penalty with alpha*log1p(0)
+    L2 = np.log(2.0)                                     # cheapest hop: log((0+1)(0+2))
+    assert np.allclose(e.out_W, [2.0, 4.0 - L2, 6.0 - 2 * L2])
     assert np.allclose(e.out_base, [2.0, 2.0, 2.0])      # without its own history each link is lam only
 
 
@@ -32,9 +33,8 @@ def test_busy_node_pays_branching_penalty():
     e = engine()
     benign = [[100 + i, U2, H_SRV, H_SRV, -1, -3.0, -1, 0] for i in range(99)]   # 99 events touch SRV
     e.feed(*ev([[50, U0, H_WS, H_SRV, -1, 5.0, 0, 0]] + benign + [[500, U1, H_SRV, H_Y, -1, 1.0, 0, 1]]))
-    # the chain wrote 5.0 on SRV; 99 benign events touched SRV since -> penalty log(100)
-    assert np.isclose(e.out_W[1], 5.0 - np.log1p(99) + 1.0) or np.isclose(e.out_W[1], 1.0)
-    assert e.out_W[1] == max(1.0, 5.0 - np.log1p(99) + 1.0)
+    # the chain wrote 5.0 on SRV; 99 benign events touched SRV since -> penalty log(100 * 101) > 5
+    assert np.isclose(e.out_W[1], max(0.0, 5.0 - np.log(100 * 101)) + 1.0)
 
 
 def test_chain_events_never_touch_clean_memory():
@@ -59,6 +59,7 @@ def test_modes_point_and_user_cusum():
 
 
 def test_first_alert_per_user_day():
-    e = engine(hs=[1.5])
-    e.feed(*ev([[100, U2, H_WS, H_X, -1, 1.0, -1, 0], [150, U2, H_X, H_Y, -1, 1.0, -1, 0]]))
-    assert e.first_alert[U2, 1, 0] == 150 and e.umax[U2, 1] == 2.0
+    e = engine(hs=[2.0])
+    e.feed(*ev([[100, U2, H_WS, H_X, -1, 1.5, -1, 0], [150, U2, H_X, H_Y, -1, 1.5, -1, 0]]))
+    assert e.first_alert[U2, 1, 0] == 150                       # 1.5, then 1.5 + 1.5 - log 2 >= 2
+    assert np.isclose(e.umax[U2, 1], 3.0 - np.log(2.0))
