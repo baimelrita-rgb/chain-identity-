@@ -1,0 +1,231 @@
+"""Path-GLR on the injected-chain benchmark (isolated protocol, attributable alerts).
+
+    PYTHONPATH=src python scripts/run_pathglr.py --seed 0
+
+1. Evidence model lam (chainid.evidence): trained on TRAIN-split chain links vs benign events of the train
+   days, one model per kind (auth, proc).
+2. Day cache: every clean auth LogOn and process-start event of days 1-58 plus every observed chain link,
+   encoded as (t, user node, src host node, dst host node, dst user node, lam, chain, pos), time-sorted;
+   stored in data/pathglr/seed=S/day=XX.npz.
+3. For each configuration (point / per-user CUSUM / path-GLR with alpha x beta grid): pass 1 over the clean
+   stream gives max W per user-day -> thresholds h for budgets of B alerting user-days per day on the
+   validation days 55-58; pass 2 records each user's first clean alert time per day. A chain is detected
+   at its first event with W >= h whose user has not already alerted on the clean stream earlier that day.
+4. Path-GLR's (alpha, beta) are selected on VALIDATION chains (recall at 100/day); all configurations are
+   reported on test.
+
+Output: runs/pathglr_seed{S}.json and .csv
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pickle
+import time
+from pathlib import Path
+
+import duckdb
+import numpy as np
+import pandas as pd
+import yaml
+
+from chainid.evidence import FEATURES, EvidenceModel
+from chainid.metrics import ChainResult, summarize
+from chainid.pathglr import PATH, POINT, USER_CUSUM, Engine
+
+LANL = Path("data/processed/lanl")
+SPLITS = {k: tuple(v) for k, v in yaml.safe_load(open("configs/data.yaml"))["lanl"]["split_days"].items()}
+BUDGETS = [10, 100, 1000]
+DAYS = range(1, 59)
+SCORES = {"auth": "scores", "proc": "proc_scores"}
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def con():
+    c = duckdb.connect()
+    c.execute("set enable_progress_bar=false")
+    return c
+
+
+def files(kind, a, b):
+    return "[" + ", ".join(f"'{LANL}/{SCORES[kind]}/day={d:02d}.parquet'" for d in range(a, b + 1)) + "]"
+
+
+def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[EvidenceModel, dict]:
+    em, diag, c = EvidenceModel(seed), {}, con()
+    (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
+    for kind in SCORES:
+        cols = ", ".join(FEATURES[kind])
+        pos = links[(links.split == "train") & (links.kind == kind) & links.score.notna()]
+        neg = c.execute(f"select {cols} from read_parquet({files(kind, ta, tb)}) "
+                        f"using sample {n_neg} rows (reservoir, {seed})").df()
+        em.fit(kind, pos, neg)
+        vneg = c.execute(f"select {cols} from read_parquet({files(kind, va, vb)}) "
+                         f"using sample 200000 rows (reservoir, {seed})").df()
+        vpos = links[(links.split == "val") & (links.kind == kind) & links.score.notna()]
+        ln, lp = em.llr(kind, vneg), em.llr(kind, vpos)
+        from sklearn.metrics import roc_auc_score
+        diag[kind] = {"n_pos_train": len(pos), "n_neg_train": len(neg),
+                      "val_benign_mean_llr": round(float(ln.mean()), 3),
+                      "val_benign_frac_llr_gt0": round(float((ln > 0).mean()), 4),
+                      "val_chain_mean_llr": round(float(lp.mean()), 3),
+                      "val_auc": round(float(roc_auc_score(np.r_[np.zeros(len(ln)), np.ones(len(lp))],
+                                                           np.r_[ln, lp])), 4)}
+        log(f"evidence[{kind}]", diag[kind])
+    return em, diag
+
+
+class Vocab:
+    def __init__(self, links: pd.DataFrame):
+        c = con()
+        users = c.execute(f"""select distinct x from (
+            select src_user x from read_parquet('{LANL}/scores/*.parquet') union
+            select dst_user from read_parquet('{LANL}/scores/*.parquet') union
+            select "user" from read_parquet('{LANL}/proc_scores/*.parquet'))""").df().x
+        hosts = c.execute(f"""select distinct x from (
+            select src_host x from read_parquet('{LANL}/scores/*.parquet') union
+            select dst_host from read_parquet('{LANL}/scores/*.parquet') union
+            select host from read_parquet('{LANL}/proc_scores/*.parquet'))""").df().x
+        extra_u = pd.concat([links.user, links.get("dst_user", pd.Series(dtype=str))]).dropna()
+        self.users = pd.Index(pd.unique(pd.concat([users, extra_u]).astype(str)))
+        self.hosts = pd.Index(pd.unique(pd.concat([hosts, links.src, links.dst]).dropna().astype(str)))
+        self.nu = len(self.users)
+
+    def u(self, s: pd.Series) -> np.ndarray:
+        return self.users.get_indexer(s.astype(str)).astype(np.int64)
+
+    def h(self, s: pd.Series) -> np.ndarray:
+        return self.hosts.get_indexer(s.astype(str)).astype(np.int64) + self.nu
+
+
+def chain_events(links, vocab, em):
+    ev = links[links.kind.isin(list(SCORES)) & links.observed.astype(bool) & links.score.notna()].copy()
+    ev["lam"] = 0.0
+    for kind in SCORES:
+        m = ev.kind == kind
+        ev.loc[m, "lam"] = em.llr(kind, ev[m])
+    ev["u"] = vocab.u(ev.user)
+    ev["a"] = vocab.h(ev.src)
+    ev["b"] = np.where(ev.kind == "auth", vocab.h(ev.dst), ev.a)
+    du = vocab.u(ev.dst_user.fillna(ev.user)) if "dst_user" in ev else ev.u.to_numpy()
+    ev["du"] = np.where((ev.kind == "auth") & (du != ev.u), du, -1)
+    ev["day"] = (ev.t - 1) // 86400 + 1
+    ev["pos"] = np.arange(len(ev))
+    return ev.reset_index(drop=True)
+
+
+def build_cache(cache: Path, vocab: Vocab, em: EvidenceModel, cev: pd.DataFrame, chain_idx: dict):
+    cache.mkdir(parents=True, exist_ok=True)
+    c = con()
+    for d in DAYS:
+        f = cache / f"day={d:02d}.npz"
+        au = c.execute(f"select time, src_user, src_host, dst_host, dst_user, {', '.join(FEATURES['auth'])} "
+                       f"from '{LANL}/scores/day={d:02d}.parquet'").df()
+        pr = c.execute(f"select time, \"user\", host, {', '.join(FEATURES['proc'])} "
+                       f"from '{LANL}/proc_scores/day={d:02d}.parquet'").df()
+        ch = cev[cev.day == d]
+        u_au, u_pr = vocab.u(au.src_user), vocab.u(pr.user)
+        du = vocab.u(au.dst_user)
+        h_pr = vocab.h(pr.host)
+        t = np.r_[au.time, pr.time, ch.t].astype(np.int64)
+        arr = {
+            "t": t,
+            "u": np.r_[u_au, u_pr, ch.u].astype(np.int64),
+            "a": np.r_[vocab.h(au.src_host), h_pr, ch.a].astype(np.int64),
+            "b": np.r_[vocab.h(au.dst_host), h_pr, ch.b].astype(np.int64),
+            "du": np.r_[np.where(du != u_au, du, -1), np.full(len(pr), -1), ch.du].astype(np.int64),
+            "lam": np.r_[em.llr("auth", au), em.llr("proc", pr), ch.lam].astype(np.float64),
+            "chain": np.r_[np.full(len(au) + len(pr), -1), ch.chain_id.map(chain_idx)].astype(np.int64),
+            "pos": np.r_[np.zeros(len(au) + len(pr)), ch.pos].astype(np.int64),
+        }
+        o = np.lexsort((arr["chain"] >= 0, t))            # time order; clean before chain on ties
+        np.savez(f, **{k: v[o] for k, v in arr.items()})
+        if d % 10 == 0:
+            log(f"cache day {d}: {len(au):,} auth + {len(pr):,} proc + {len(ch)} chain events")
+
+
+def run_pass(cache, cfg, hs, n_nodes, n_users, n_chains, n_ev):
+    e = Engine(n_nodes, n_users, 60, n_chains, n_ev, hs=hs, mode=cfg["mode"],
+               alpha=cfg.get("alpha", 1.0), beta=cfg.get("beta", 0.0))
+    for d in DAYS:
+        z = np.load(cache / f"day={d:02d}.npz")
+        e.feed(z["t"], z["u"], z["a"], z["b"], z["du"], z["lam"], z["chain"], z["pos"])
+    return e
+
+
+def evaluate(cfg, cache, vocab, cev, links, n_chains):
+    n_nodes = vocab.nu + len(vocab.hosts)
+    e1 = run_pass(cache, cfg, [], n_nodes, vocab.nu, n_chains, len(cev))
+    (va, vb), (ta, tb) = SPLITS["val"], SPLITS["test"]
+    vm = e1.umax[:, va:vb + 1].ravel()
+    vm = np.sort(vm[np.isfinite(vm)])[::-1]
+    hs = [float(vm[B * (vb - va + 1) - 1]) for B in BUDGETS]
+    e2 = run_pass(cache, cfg, hs, n_nodes, vocab.nu, n_chains, len(cev))
+    W = e2.out_W[:len(cev)]
+    tm = e1.umax[:, ta:tb + 1]
+    out = {"config": cfg["name"], **{k: v for k, v in cfg.items() if k != "name"}}
+    link_times = links.sort_values("t").groupby("chain_id").t.apply(list).to_dict()
+    meta = links.groupby("chain_id")[["split", "is_decoy"]].first()
+    for j, (B, h) in enumerate(zip(BUDGETS, hs)):
+        fa = e2.first_alert[cev.u.to_numpy(), cev.day.to_numpy(), j]
+        hit = (W >= h) & (fa > cev.t.to_numpy())
+        first = cev[hit].groupby("chain_id").t.min()
+        out[f"h@{B}"] = round(h, 3)
+        out[f"fp_test@{B}"] = round(float(np.sum(tm >= h) / (tb - ta + 1)), 1)
+        for (sp, dec), g in meta.groupby(["split", "is_decoy"]):
+            if sp == "train":
+                continue
+            sm = summarize([ChainResult(c, link_times[c], first.get(c)) for c in g.index])
+            tag = f"{sp}{'_decoy' if dec else ''}"
+            out[f"{tag}.recall@{B}"] = round(sm["chain_recall"], 4)
+            out[f"{tag}.dpr@{B}"] = round(sm["mean_dpr_detected"], 4)
+            out[f"{tag}.recall50@{B}"] = round(sm["recall@50%"], 4)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--n-neg", type=int, default=1_000_000)
+    ap.add_argument("--rebuild-cache", action="store_true")
+    args = ap.parse_args()
+    bench = Path(f"data/benchmark/seed={args.seed}")
+    cache = Path(f"data/pathglr/seed={args.seed}")
+    links = pd.read_parquet(bench / "links.parquet")
+    em, diag = train_evidence(links, args.seed, args.n_neg)
+    Path("runs").mkdir(exist_ok=True)
+    pickle.dump(em, open(f"runs/evidence_seed{args.seed}.pkl", "wb"))
+    vocab = Vocab(links)
+    chain_idx = {c: i for i, c in enumerate(links.chain_id.unique())}
+    cev = chain_events(links, vocab, em)
+    if args.rebuild_cache or not (cache / "day=58.npz").exists():
+        log(f"building day cache ({vocab.nu:,} users, {len(vocab.hosts):,} hosts, {len(cev):,} chain events)")
+        build_cache(cache, vocab, em, cev, chain_idx)
+    configs = [{"name": "point(lam)", "mode": POINT}, {"name": "user-CUSUM(lam)", "mode": USER_CUSUM}]
+    configs += [{"name": f"path-GLR a={a} b={b}", "mode": PATH, "alpha": a, "beta": b}
+                for a in [0.0, 0.5, 1.0] for b in [0.0, 1.0, 2.0, 4.0]]
+    rows = []
+    for cfg in configs:
+        r = evaluate(cfg, cache, vocab, cev, links, len(chain_idx))
+        rows.append(r)
+        log(f"{cfg['name']:24s} test recall@10/100/1000: "
+            + " / ".join(f"{r[f'test.recall@{B}']:.3f}" for B in BUDGETS)
+            + f"   val@100: {r['val.recall@100']:.3f}")
+    df = pd.DataFrame(rows)
+    paths = df[df["mode"] == PATH]
+    best = paths.sort_values(["val.recall@100", "val.recall@10"], ascending=False).iloc[0]["config"]
+    res = {"seed": args.seed, "evidence": diag, "selected_on_val": best, "rows": rows}
+    Path(f"runs/pathglr_seed{args.seed}.json").write_text(json.dumps(res, indent=1, default=float))
+    df.to_csv(f"runs/pathglr_seed{args.seed}.csv", index=False)
+    cols = ["config"] + [f"test.recall@{B}" for B in BUDGETS] + ["test.dpr@100", "test_decoy.recall@100",
+                                                                  "fp_test@100", "val.recall@100"]
+    pd.set_option("display.width", 250)
+    print(df[cols].to_string(index=False))
+    print("selected on validation:", best)
+
+
+if __name__ == "__main__":
+    main()

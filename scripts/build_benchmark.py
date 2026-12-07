@@ -11,7 +11,8 @@ Windows (configs/data.yaml): test = 8-30 (redteam period), train = 31-54, val = 
     link's realized signal is stored as a percentile of benign validation scores of the clean stream
 
 Outputs in data/benchmark/seed=S/: chains.jsonl, injected_{auth,proc,flow}.parquet, links.parquet,
-scores/day=XX.parquet (point-detector scores of the injected stream = model input), config.yaml.
+scores/ and proc_scores/day=XX.parquet (point-detector scores of the injected auth / proc streams = model
+input), config.yaml.
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ import yaml
 
 from chainid.benchmark import Context, generate, save, write_injected
 from chainid.injector import Template
-from chainid.point_detector import RarityDetector
+from chainid.point_detector import ProcRarityDetector, RarityDetector
 
 LANL = Path("data/processed/lanl")
 
@@ -51,7 +52,7 @@ def main():
     ap.add_argument("--out", default="data/benchmark")
     ap.add_argument("--dry-run", action="store_true",
                     help="generate chains only and print per-split link composition (split-parity check)")
-    ap.add_argument("--keep-auth", action="store_true", help="keep the injected auth stream copy (~5 GB)")
+    ap.add_argument("--keep-auth", action="store_true", help="keep the injected auth/proc stream copies (~6 GB)")
     args = ap.parse_args()
     data_cfg = yaml.safe_load(open("configs/data.yaml"))["lanl"]
     grid = yaml.safe_load(open("configs/injection_grid.yaml"))
@@ -106,29 +107,46 @@ def main():
     save(out, all_chains, rows, {"seed": args.seed, "splits": data_cfg["split_days"], "grid": g,
                                  "templates_core": lib["core"], "held_out": lib["held_out_test_only"]})
 
-    log("writing injected auth stream and re-scoring days 1-58")
-    write_injected(LANL, out, rows["auth"], max_day=58)
-    RarityDetector(out / "auth", out / "scores").run(1, 58, log=lambda r: None)
-    if not args.keep_auth:
-        shutil.rmtree(out / "auth")
+    log("writing injected auth/proc streams and re-scoring days 1-58")
+    for kind, det, sc in [("auth", RarityDetector, "scores"), ("proc", ProcRarityDetector, "proc_scores")]:
+        write_injected(LANL, out, rows[kind], max_day=58, kind=kind)
+        det(out / kind, out / sc).run(1, 58, log=lambda r: None)
+        if not args.keep_auth:
+            shutil.rmtree(out / kind)
 
     log("measuring realized link signal")
     con = duckdb.connect()
     con.execute("set enable_progress_bar=false")
     a, b = sp["val"]
-    ref = np.sort(con.execute(f"""select score from read_parquet([{', '.join(f"'{LANL}/scores/day={d:02d}.parquet'" for d in range(a, b + 1))}])""").fetchnumpy()["score"])
-    tau = json.load(open("runs/point_detector.json"))["tau"]
-    con.register("inj", rows["auth"][["time", "src_user", "src_host", "dst_host", "chain_id"]])
-    sc = con.execute(f"""select s.time, s.src_user, s.src_host, s.dst_host, s.score, inj.chain_id
-        from read_parquet('{out}/scores/*.parquet') s join inj using (time, src_user, src_host, dst_host)""").df()
-    sc = sc.drop_duplicates(["time", "src_user", "src_host", "dst_host"])
+    pdj = json.load(open("runs/point_detector.json"))
     links = pd.DataFrame([{**l, "chain_id": c["chain_id"], "split": c["split"], "is_decoy": c["is_decoy"]}
                           for c in all_chains for l in c["links"]])
-    links = links.merge(sc.rename(columns={"time": "t", "src_user": "user", "src_host": "src", "dst_host": "dst"}),
-                        on=["chain_id", "t", "user", "src", "dst"], how="left")
-    links["pct"] = np.where(links.score.notna(), np.searchsorted(ref, links.score.fillna(0).to_numpy()) / len(ref), np.nan)
-    for k, t in tau.items():
-        links[f"below_{k}"] = links.score.isna() | (links.score < t)
+    parts = []
+    # per kind: join the injected rows to their scores in the injected stream, then to the chain links;
+    # pct = percentile among the clean stream's benign validation scores of the same kind
+    spec = {"auth": ("scores", pdj["tau"], ["time", "src_user", "src_host", "dst_host"],
+                     {"time": "t", "src_user": "user", "src_host": "src", "dst_host": "dst"}),
+            "proc": ("proc_scores", pdj["proc"]["tau"], ["time", "user", "host", "process"],
+                     {"time": "t", "user": "user", "host": "src"})}
+    for kind, (sc, tau, key, ren) in spec.items():
+        ref = np.sort(con.execute(f"""select score from read_parquet([{', '.join(
+            f"'{LANL}/{sc}/day={d:02d}.parquet'" for d in range(a, b + 1))}])""").fetchnumpy()["score"])
+        con.register("inj", rows[kind][key + ["chain_id"]])
+        s = con.execute(f"""select s.* exclude (eid), inj.chain_id
+            from read_parquet('{out}/{sc}/*.parquet') s join inj using ({', '.join(f'"{x}"' for x in key)})""").df()
+        con.unregister("inj")
+        s = s.drop_duplicates(key + ["chain_id"]).rename(columns=ren)
+        on = ["chain_id"] + list(ren.values())
+        feats = [x for x in s.columns if x not in on and x not in links.columns]   # detector components etc.
+        lk = links[links.kind == kind].merge(s[on + feats].drop_duplicates(on), on=on, how="left")
+        lk["pct"] = np.where(lk.score.notna(), np.searchsorted(ref, lk.score.fillna(0).to_numpy()) / len(ref), np.nan)
+        for k, t in tau.items():
+            lk[f"below_{k}"] = lk.score.isna() | (lk.score < t)
+        parts.append(lk)
+    parts.append(links[~links.kind.isin(list(spec))])
+    links = pd.concat(parts, ignore_index=True).sort_values(["chain_id", "t", "idx"]).reset_index(drop=True)
+    for k in pdj["tau"]:
+        links[f"below_{k}"] = links[f"below_{k}"].fillna(True).astype(bool)
     links.drop(columns=["source"]).to_parquet(out / "links.parquet", index=False)
 
     full = links[~links.is_decoy]
@@ -136,8 +154,8 @@ def main():
         "seed": args.seed,
         "chains": {f"{s}/{'decoy' if d else 'full'}": int(n) for (s, d), n in
                    pd.DataFrame(all_chains).groupby(["split", "is_decoy"]).size().items()},
-        "auth_links_scored": int(links.score.notna().sum()),
-        "auth_links_total": int((links.kind == "auth").sum()),
+        "links_scored_by_kind": links[links.score.notna()].kind.value_counts().to_dict(),
+        "links_by_kind": links.kind.value_counts().to_dict(),
         "observed_fraction_by_kind": links.groupby("kind")["observed"].mean().round(3).to_dict(),
         "chains_all_links_below_100_per_day_by_split": full.groupby("split").apply(
             lambda d: d.groupby("chain_id")["below_100_alerts_per_day"].all().mean()).round(3).to_dict(),

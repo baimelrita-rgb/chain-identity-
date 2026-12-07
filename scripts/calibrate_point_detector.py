@@ -1,4 +1,4 @@
-"""Calibrate the point detector's threshold on validation days and evaluate it on LANL redteam events.
+"""Calibrate the point detectors' thresholds on validation days and evaluate the auth detector on LANL redteam events.
 
     PYTHONPATH=src python scripts/calibrate_point_detector.py [--scores data/processed/lanl/scores]
 
@@ -30,6 +30,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scores", default="data/processed/lanl/scores")
     ap.add_argument("--redteam", default="data/processed/lanl/redteam/*.parquet")
+    ap.add_argument("--proc-scores", default="data/processed/lanl/proc_scores")
     ap.add_argument("--out", default="runs/point_detector.json")
     args = ap.parse_args()
     scores = Path(args.scores)
@@ -72,6 +73,18 @@ def main():
               select (select avg((v.score < r.score)::int) from val v where not v.is_rt) p
               from {name} r where r.is_rt)""").fetchone()[0] if n_rt else None
         result["splits"][name] = row
+    if Path(args.proc_scores).exists():          # process-start detector: thresholds and percentiles only
+        a, b = SPLITS["val"]
+        c.execute(f"create view pval as select * from read_parquet({files(Path(args.proc_scores), a, b)})")
+        n_p = c.execute("select count(*) from pval").fetchone()[0]
+        result["proc"] = {
+            "n_val": n_p,
+            "tau": {f"{bu}_alerts_per_day": c.execute(
+                f"select quantile_cont(score, {1 - bu * n_val_days / n_p}) from pval").fetchone()[0]
+                for bu in BUDGETS},
+            "benign_score_percentiles": dict(zip(map(str, PCTS), c.execute(
+                f"select quantile_cont(score, {PCTS}) from pval").fetchone()[0])),
+        }
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(result, indent=1))
     print(json.dumps(result, indent=1))

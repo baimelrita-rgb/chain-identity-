@@ -324,24 +324,29 @@ def generate(ctx: Context, templates: list[Template], n_chains: int, window: tup
     return chains, {k: pd.DataFrame(v) for k, v in rows.items()}
 
 
-def write_injected(lanl: Path, out: Path, auth_inj: pd.DataFrame, max_day: int = 58) -> None:
-    """Real auth stream + injected auth events, one parquet per day (unchanged days symlinked)."""
-    d = out / "auth"
+PROC_COLS = ["time", "user", "host", "process", "action"]
+STREAM_COLS = {"auth": AUTH_COLS, "proc": PROC_COLS}
+
+
+def write_injected(lanl: Path, out: Path, inj_rows: pd.DataFrame, max_day: int = 58, kind: str = "auth") -> None:
+    """Real ``kind`` stream + injected events, one parquet per day (unchanged days symlinked)."""
+    cols = STREAM_COLS[kind]
+    d = out / kind
     d.mkdir(parents=True, exist_ok=True)
-    inj = auth_inj.assign(day=(auth_inj.time - 1) // DAY + 1)
+    inj = inj_rows.assign(day=(inj_rows.time - 1) // DAY + 1)
     c = duckdb.connect()
     c.execute("set enable_progress_bar=false")
     for day in range(1, max_day + 1):
-        dst, src = d / f"day={day:02d}.parquet", (lanl / "auth" / f"day={day:02d}.parquet").resolve()
+        dst, src = d / f"day={day:02d}.parquet", (lanl / kind / f"day={day:02d}.parquet").resolve()
         if dst.exists() or dst.is_symlink():
             dst.unlink()
-        part = inj[inj.day == day][AUTH_COLS]
+        part = inj[inj.day == day][cols]
         if part.empty:
             os.symlink(src, dst)
             continue
         c.register("inj", part)
         c.execute(f"""copy (select * from (select * from '{src}' union all
-                       select {', '.join(f'inj.{x}' for x in AUTH_COLS)} from inj) order by time)
+                       select {', '.join(f'inj."{x}"' for x in cols)} from inj) order by time)
                       to '{dst}' (format parquet, compression zstd)""")
         c.unregister("inj")
 

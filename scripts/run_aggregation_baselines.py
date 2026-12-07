@@ -116,7 +116,9 @@ class Acc:
 
 def chain_pairs(links: pd.DataFrame) -> pd.DataFrame:
     """All (query link i, earlier-or-same link j) pairs within a chain."""
-    l = links[["chain_id", "t", "user", "src", "dst", "score"]].assign(i=np.arange(len(links)))
+    # raw auth scores only (proc links carry proc-detector scores on a different scale)
+    l = links[["chain_id", "t", "user", "src", "dst"]].assign(
+        score=links.score.where(links.kind == "auth"), i=np.arange(len(links)))
     m = l.merge(l, on="chain_id", suffixes=("", "_j"))
     return m[m.t_j <= m.t]
 

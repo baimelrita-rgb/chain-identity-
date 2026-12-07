@@ -3,7 +3,7 @@ name = "chainid"
 version = "0.0.1"
 description = "Sub-threshold evidence accumulation for detecting long identity-level attack chains"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pandas", "pyarrow", "pyyaml", "scipy", "scikit-learn", "duckdb"]
+dependencies = ["numpy", "pandas", "pyarrow", "pyyaml", "scipy", "scikit-learn", "duckdb", "numba"]
 
 [project.optional-dependencies]
 graph = ["torch", "torch_geometric"]
