@@ -11,8 +11,9 @@
    stream gives max W per user-day -> thresholds h for budgets of B alerting user-days per day on the
    validation days 55-58; pass 2 records each user's first clean alert time per day. A chain is detected
    at its first event with W >= h whose user has not already alerted on the clean stream earlier that day.
-4. Path-GLR's (alpha, beta) are selected on VALIDATION chains (recall at 100/day); all configurations are
-   reported on test.
+4. Path-GLR uses the theory value alpha = 1; beta in {log 3, 2, 3} is selected on VALIDATION chains (recall
+   at 100/day). Ablations: raw vs self-normalized lam, per-user CUSUM, no branching cost, no
+   self-normalization. All configurations are reported on test.
 
 Output: runs/pathglr_seed{S}.json and .csv
 """
@@ -152,7 +153,8 @@ def build_cache(cache: Path, vocab: Vocab, em: EvidenceModel, cev: pd.DataFrame,
 
 def run_pass(cache, cfg, hs, n_nodes, n_users, n_chains, n_ev):
     e = Engine(n_nodes, n_users, 60, n_chains, n_ev, hs=hs, mode=cfg["mode"],
-               alpha=cfg.get("alpha", 1.0), beta=cfg.get("beta", 0.0))
+               alpha=cfg.get("alpha", 1.0), beta=cfg.get("beta", float(np.log(3))),
+               selfnorm=cfg.get("selfnorm", True), max_hops=cfg.get("max_hops", 8))
     for d in DAYS:
         z = np.load(cache / f"day={d:02d}.npz")
         e.feed(z["t"], z["u"], z["a"], z["b"], z["du"], z["lam"], z["chain"], z["pos"])
@@ -194,6 +196,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--n-neg", type=int, default=1_000_000)
     ap.add_argument("--rebuild-cache", action="store_true")
+    ap.add_argument("--only", default="", help="comma-separated substrings of config names to run")
     args = ap.parse_args()
     bench = Path(f"data/benchmark/seed={args.seed}")
     cache = Path(f"data/pathglr/seed={args.seed}")
@@ -207,10 +210,16 @@ def main():
     if args.rebuild_cache or not (cache / "day=58.npz").exists():
         log(f"building day cache ({vocab.nu:,} users, {len(vocab.hosts):,} hosts, {len(cev):,} chain events)")
         build_cache(cache, vocab, em, cev, chain_idx)
-    configs = [{"name": "point(lam)", "mode": POINT}, {"name": "user-CUSUM(lam)", "mode": USER_CUSUM}]
-    configs += [{"name": "path-GLR a=0 (no branching cost)", "mode": PATH, "alpha": 0.0, "beta": 1.0}]
-    configs += [{"name": f"path-GLR a={a} b={b}", "mode": PATH, "alpha": a, "beta": b}
-                for a in [1.0, 1.5, 2.0] for b in [0.0, 1.0, 2.0]]
+    lg3 = float(np.log(3))
+    configs = [
+        {"name": "point(lam raw)", "mode": POINT, "selfnorm": False},
+        {"name": "point(lam')", "mode": POINT},
+        {"name": "user-CUSUM(lam')", "mode": USER_CUSUM},
+        {"name": "path-GLR no branching cost (a=0)", "mode": PATH, "alpha": 0.0, "beta": lg3},
+        {"name": "path-GLR no self-normalization", "mode": PATH, "alpha": 1.0, "beta": lg3, "selfnorm": False},
+    ] + [{"name": f"path-GLR a=1 b={b:.2f}", "mode": PATH, "alpha": 1.0, "beta": b} for b in [lg3, 2.0, 3.0]]
+    if args.only:
+        configs = [c for c in configs if any(o in c["name"] for o in args.only.split(","))]
     rows = []
     for cfg in configs:
         r = evaluate(cfg, cache, vocab, cev, links, len(chain_idx))
@@ -219,8 +228,9 @@ def main():
             + " / ".join(f"{r[f'test.recall@{B}']:.3f}" for B in BUDGETS)
             + f"   val@100: {r['val.recall@100']:.3f}")
     df = pd.DataFrame(rows)
-    paths = df[df["mode"] == PATH]
-    best = paths.sort_values(["val.recall@100", "val.recall@10"], ascending=False).iloc[0]["config"]
+    paths = df[df.config.str.startswith("path-GLR a=1")]
+    best = (paths.sort_values(["val.recall@100", "val.recall@10"], ascending=False).iloc[0]["config"]
+            if len(paths) else None)
     res = {"seed": args.seed, "evidence": diag, "selected_on_val": best, "rows": rows}
     Path(f"runs/pathglr_seed{args.seed}.json").write_text(json.dumps(res, indent=1, default=float))
     df.to_csv(f"runs/pathglr_seed{args.seed}.csv", index=False)

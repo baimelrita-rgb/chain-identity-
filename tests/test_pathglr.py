@@ -15,7 +15,7 @@ def ev(rows):
 
 def engine(mode=PATH, alpha=1.0, beta=0.0, n_chains=1, n_ev=3, hs=()):
     return Engine(n_nodes=7, n_users=3, n_days=5, n_chains=n_chains, n_chain_events=n_ev, hs=hs,
-                  mode=mode, alpha=alpha, beta=beta)
+                  mode=mode, alpha=alpha, beta=beta, selfnorm=False)
 
 
 def test_path_accumulates_across_host_move_and_identity():
@@ -63,3 +63,21 @@ def test_first_alert_per_user_day():
     e.feed(*ev([[100, U2, H_WS, H_X, -1, 1.5, -1, 0], [150, U2, H_X, H_Y, -1, 1.5, -1, 0]]))
     assert e.first_alert[U2, 1, 0] == 150                       # 1.5, then 1.5 + 1.5 - log 2 >= 2
     assert np.isclose(e.umax[U2, 1], 3.0 - np.log(2.0))
+
+
+def test_selfnorm_silences_always_anomalous_user():
+    rows = [[100 + 10 * i, U2, H_WS, H_X, -1, 4.0, -1, 0] for i in range(2000)]       # scanner: lam=4 always
+    on = Engine(7, 3, 5, 1, 1, mode=PATH, beta=np.log(3), selfnorm=True)
+    off = Engine(7, 3, 5, 1, 1, mode=PATH, beta=np.log(3), selfnorm=False)
+    on.feed(*ev(rows))
+    off.feed(*ev(rows))
+    # without normalization the best 8-event path collects 8 * 4 minus 7 hops of log(2) + log(3)
+    assert np.isclose(off.umax[U2, 1], 32 - 7 * (np.log(2) + np.log(3)))
+    assert on.umax[U2, 1] < 6
+
+
+def test_path_length_is_bounded():
+    rows = [[100 + 10 * i, U0, H_WS, H_X, -1, 1.0, -1, 0] for i in range(50)]
+    e = Engine(7, 3, 5, 1, 1, mode=PATH, beta=0.0, selfnorm=False, max_hops=3)
+    e.feed(*ev(rows))
+    assert np.isclose(e.umax[U0, 1], 3.0 - 2 * np.log(2))
