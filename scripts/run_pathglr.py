@@ -165,16 +165,21 @@ def evaluate(cfg, cache, vocab, cev, links, n_chains):
     n_nodes = vocab.nu + len(vocab.hosts)
     e1 = run_pass(cache, cfg, [], n_nodes, vocab.nu, n_chains, len(cev))
     (va, vb), (ta, tb) = SPLITS["val"], SPLITS["test"]
-    vm = e1.umax[:, va:vb + 1].ravel()
-    vm = np.sort(vm[np.isfinite(vm)])[::-1]
-    hs = [float(vm[B * (vb - va + 1) - 1]) for B in BUDGETS]
-    e2 = run_pass(cache, cfg, hs, n_nodes, vocab.nu, n_chains, len(cev))
+    def thresholds(lo, hi):
+        vm = e1.umax[:, lo:hi + 1].ravel()
+        vm = np.sort(vm[np.isfinite(vm)])[::-1]
+        return [float(vm[B * (hi - lo + 1) - 1]) for B in BUDGETS]
+    # deployable thresholds from validation days, plus an "equal false-alarm" control: thresholds set on the
+    # clean TEST days so that every method produces exactly B benign alerting user-days per test day
+    hs = thresholds(va, vb)
+    hs_eq = thresholds(ta, tb)
+    e2 = run_pass(cache, cfg, hs + hs_eq, n_nodes, vocab.nu, n_chains, len(cev))
     W = e2.out_W[:len(cev)]
     tm = e1.umax[:, ta:tb + 1]
     out = {"config": cfg["name"], **{k: v for k, v in cfg.items() if k != "name"}}
     link_times = links.sort_values("t").groupby("chain_id").t.apply(list).to_dict()
     meta = links.groupby("chain_id")[["split", "is_decoy"]].first()
-    for j, (B, h) in enumerate(zip(BUDGETS, hs)):
+    for j, (B, h) in enumerate(zip(BUDGETS + [f"{x}eq" for x in BUDGETS], hs + hs_eq)):
         fa = e2.first_alert[cev.u.to_numpy(), cev.day.to_numpy(), j]
         hit = (W >= h) & (fa > cev.t.to_numpy())
         first = cev[hit].groupby("chain_id").t.min()
