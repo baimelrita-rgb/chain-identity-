@@ -23,7 +23,12 @@ Event-level lateral-movement detectors on LANL and CERT are saturated (F1 ≈ 0.
 
 ## 2. תרומות (נוסח סופי ייקבע בסוף שלב א')
 
-1. **Sub-threshold Evidence Accumulation** — ST-GNN (ציון רך לכל אירוע) + Temporal Path Attention (קישור דרך ישויות משותפות + תלות זמנית) + memory module בסגנון TGN ללא דעיכה בפערים של ימים.
+1. **Path-GLR: מבחן יחס נראות סדרתי לאורך מסלולים זמניים בגרף הזהויות** (עודכן אחרי ניסוי ההכרעה, `docs/RESULTS_GO_NOGO.md`; מימוש: `src/chainid/pathglr.py`, `src/chainid/evidence.py`). רכיבים:
+   - **ראיה לכל אירוע:** `λ(e) = log p1/p0`, יחס נראות מכויל שנלמד ממרכיבי הגלאים הנקודתיים (auth ו-proc), עם אילוץ מונוטוניות ברכיבי הנדירות.
+   - **צבירה בסגנון CUSUM/GLR:** `W(e) = λ(e) + max(0, max_n [M_n − α·log(1+k_n) − β])` על פני כל המסלולים שמסתיימים ב-e. המסלולים עוברים דרך זהות משותפת או דרך המשך במחשב היעד. הזיכרון נשמר בצמתים של משתמשים ומחשבים, בעלות O(1) לכל אירוע.
+   - **קנס הסתעפות** `α·log(1+k_n)`: k_n הוא מספר האירועים שנגעו בצומת n מאז שהמסלול נכתב אליו. זה יחס הנראות של המעבר תחת H0. הקנס פותר את בעיית ה-base-rate שנמצאה בניסוי ההכרעה (ישויות עמוסות), ומאפשר חסם התרעות שווא דרך אי-שוויון Ville: `P(W ≥ h) ≤ e^{−h}` לכל התחלת מסלול.
+   - **אבלציות:** point(λ), user-CUSUM(λ), path-GLR עם α=0 (בלי קנס), path-GLR מלא.
+   - **שדרוג אופציונלי:** קנס מעבר נלמד, כפונקציה של סוג הקשת, Δt ופעילות הצומת. רק אם ה-GLR הבסיסי מצדיק זאת.
 2. **Chain-level Explanation** — תת-גרף זמני מינימלי, faithfulness (fidelity+, fidelity−, sparsity) מול אמת ידועה, מיפוי ל-ATT&CK.
 3. **Early Detection Metric — DPR** (Detection Progress Ratio), בנוסף ל-F1/AUC.
 4. *(משנית)* **Benchmark פתוח** — מחולל שרשראות מבוסס ATT&CK + replay, עם מבחני ריאליזם.
