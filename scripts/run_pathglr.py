@@ -197,6 +197,7 @@ def main():
     ap.add_argument("--n-neg", type=int, default=1_000_000)
     ap.add_argument("--rebuild-cache", action="store_true")
     ap.add_argument("--only", default="", help="comma-separated substrings of config names to run")
+    ap.add_argument("--tag", default="", help="suffix of the output files")
     args = ap.parse_args()
     bench = Path(f"data/benchmark/seed={args.seed}")
     cache = Path(f"data/pathglr/seed={args.seed}")
@@ -217,7 +218,11 @@ def main():
         {"name": "user-CUSUM(lam')", "mode": USER_CUSUM},
         {"name": "path-GLR no branching cost (a=0)", "mode": PATH, "alpha": 0.0, "beta": lg3},
         {"name": "path-GLR no self-normalization", "mode": PATH, "alpha": 1.0, "beta": lg3, "selfnorm": False},
-    ] + [{"name": f"path-GLR a=1 b={b:.2f}", "mode": PATH, "alpha": 1.0, "beta": b} for b in [lg3, 2.0, 3.0]]
+        {"name": "path-GLR a=0 no self-normalization", "mode": PATH, "alpha": 0.0, "beta": lg3, "selfnorm": False},
+        {"name": "path-GLR a=0 b=0 (no write cost)", "mode": PATH, "alpha": 0.0, "beta": 0.0},
+        {"name": "path-GLR a=0 b=2", "mode": PATH, "alpha": 0.0, "beta": 2.0},
+        {"name": "path-GLR a=0 L=4", "mode": PATH, "alpha": 0.0, "beta": lg3, "max_hops": 4},
+    ] + [{"name": f"path-GLR a={a} b={lg3:.2f}", "mode": PATH, "alpha": a, "beta": lg3} for a in [0.25, 0.5, 1.0]]
     if args.only:
         configs = [c for c in configs if any(o in c["name"] for o in args.only.split(","))]
     rows = []
@@ -228,12 +233,13 @@ def main():
             + " / ".join(f"{r[f'test.recall@{B}']:.3f}" for B in BUDGETS)
             + f"   val@100: {r['val.recall@100']:.3f}")
     df = pd.DataFrame(rows)
-    paths = df[df.config.str.startswith("path-GLR a=1")]
+    paths = df[df["mode"] == PATH]
     best = (paths.sort_values(["val.recall@100", "val.recall@10"], ascending=False).iloc[0]["config"]
             if len(paths) else None)
     res = {"seed": args.seed, "evidence": diag, "selected_on_val": best, "rows": rows}
-    Path(f"runs/pathglr_seed{args.seed}.json").write_text(json.dumps(res, indent=1, default=float))
-    df.to_csv(f"runs/pathglr_seed{args.seed}.csv", index=False)
+    tag = f"_{args.tag}" if args.tag else ""
+    Path(f"runs/pathglr_seed{args.seed}{tag}.json").write_text(json.dumps(res, indent=1, default=float))
+    df.to_csv(f"runs/pathglr_seed{args.seed}{tag}.csv", index=False)
     cols = ["config"] + [f"test.recall@{B}" for B in BUDGETS] + ["test.dpr@100", "test_decoy.recall@100",
                                                                   "fp_test@100", "val.recall@100"]
     pd.set_option("display.width", 250)
