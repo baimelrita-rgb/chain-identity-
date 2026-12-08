@@ -178,7 +178,7 @@ def build_cache(cache: Path, vocab: Vocab, em: EvidenceModel, cev: pd.DataFrame,
 def run_pass(cache, cfg, hs, n_nodes, n_users, n_chains, n_ev):
     e = Engine(n_nodes, n_users, 60, n_chains, n_ev, hs=hs, mode=cfg["mode"],
                alpha=cfg.get("alpha", 1.0), beta=cfg.get("beta", float(np.log(3))),
-               selfnorm=cfg.get("selfnorm", True), max_hops=cfg.get("max_hops", 8))
+               selfnorm=cfg.get("selfnorm", True), max_hops=cfg.get("max_hops", 8), lam_cap=cfg.get("lam_cap", 10))
     for d in DAYS:
         z = np.load(cache / f"day={d:02d}.npz")
         e.feed(z["t"], z["u"], z["a"], z["b"], z["du"], z["lam"], z["chain"], z["pos"])
@@ -251,12 +251,13 @@ def main():
     ap.add_argument("--tag", default="", help="suffix of the output files")
     ap.add_argument("--kinds", default="auth,proc", help="streams fed to the engine, e.g. 'auth'")
     ap.add_argument("--evidence", default="learned", choices=["learned", "pcal"])
+    ap.add_argument("--cache", default="", help="override the day-cache directory")
     args = ap.parse_args()
     bench = Path(f"data/benchmark/seed={args.seed}")
     KINDS[:] = args.kinds.split(",")
     EVIDENCE[0] = args.evidence
     sfx = ("" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)) + ("_pcal" if args.evidence == "pcal" else "")
-    cache = Path(f"data/pathglr/seed={args.seed}{sfx}")
+    cache = Path(args.cache or f"data/pathglr/seed={args.seed}{sfx}")
     links = pd.read_parquet(bench / "links.parquet")
     em, diag = train_evidence(links, args.seed, args.n_neg)
     Path("runs").mkdir(exist_ok=True)
@@ -278,7 +279,11 @@ def main():
         {"name": "path-GLR a=0 b=0 (no write cost)", "mode": PATH, "alpha": 0.0, "beta": 0.0},
         {"name": "path-GLR a=0 b=2", "mode": PATH, "alpha": 0.0, "beta": 2.0},
         {"name": "path-GLR a=0 L=4", "mode": PATH, "alpha": 0.0, "beta": lg3, "max_hops": 4},
-    ] + [{"name": f"path-GLR a={a} b={lg3:.2f}", "mode": PATH, "alpha": a, "beta": lg3} for a in [0.25, 0.5, 1.0]]
+    ] + [{"name": f"path-GLR a={a} b={lg3:.2f}", "mode": PATH, "alpha": a, "beta": lg3} for a in [0.25, 0.5, 1.0]] + [
+        # robust self-normalization: cap each event's contribution to the entity baseline, so that a burst of
+        # strongly anomalous events (e.g. a loud attacker) cannot make its own host look normal
+        {"name": f"path-GLR a=0 normcap={c}", "mode": PATH, "alpha": 0.0, "beta": lg3, "lam_cap": c} for c in [1, 2, 3]] + [
+        {"name": f"point(lam') normcap={c}", "mode": POINT, "lam_cap": c} for c in [2]]
     if args.only:
         configs = [c for c in configs if any(o in c["name"] for o in args.only.split(","))]
     rows = []
