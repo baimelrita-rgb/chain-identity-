@@ -133,13 +133,17 @@ def run_chunk(t, u, a, b, du, lam, chain, pos, day0,
               sh_node, sh_layer, sh_val, sh_t, sh_cnt, sh_len,
               out_W, out_base,
               mode, alpha, beta, H,
-              selfnorm, Su, Nu, Tu, tau_norm, c0, lam_cap):
+              selfnorm, Su, Nu, Tu, tau_norm, c0, lam_cap,
+              fa_feat, fa_ab, out_lam, out_hop):
     """Process one time-sorted chunk.
 
     Event arrays: t, u (user node), a (src host node), b (dst host node; == a for process starts),
     du (dst user node or -1), lam, chain (-1 = clean event, else chain index), pos (output slot of a chain
     event). Clean events update the clean memory, ``umax[u, day]`` and, for thresholds ``hs``,
     ``first_alert[u, day, j]``. Chain events read clean memory + their own shadow and write only the shadow.
+    For post-alert triage, the alerting (first-crossing) clean event of each user-day and threshold is
+    described in ``fa_feat[u, day, j] = (W, lam', best path length, identity switch)`` and
+    ``fa_ab[u, day, j] = (src host, dst host)``; chain events get ``out_lam`` and ``out_hop``.
     """
     nb = hs.shape[0]
     L = Mval.shape[1]
@@ -148,6 +152,7 @@ def run_chunk(t, u, a, b, du, lam, chain, pos, day0,
     for i in range(t.shape[0]):
         ti, ui, ai, bi, di, ci = t[i], u[i], a[i], b[i], du[i], chain[i]
         li = lam[i]
+        hop = 1
         if selfnorm:
             li = li - _norm(ti, ui, ai, bi, Su, Nu, Tu, tau_norm, c0)
             if ci < 0:
@@ -168,11 +173,18 @@ def run_chunk(t, u, a, b, du, lam, chain, pos, day0,
                     Wh[h] = inn + li if inn > 0.0 else NEG
                     if Wh[h] > W:
                         W = Wh[h]
+                        hop = h + 1
             if W > umax[ui, d]:
                 umax[ui, d] = W
             for j in range(nb):
                 if W >= hs[j] and first_alert[ui, d, j] > ti:
                     first_alert[ui, d, j] = ti
+                    fa_feat[ui, d, j, 0] = W
+                    fa_feat[ui, d, j, 1] = li
+                    fa_feat[ui, d, j, 2] = hop
+                    fa_feat[ui, d, j, 3] = 1.0 if (di >= 0 and di != ui) else 0.0
+                    fa_ab[ui, d, j, 0] = ai
+                    fa_ab[ui, d, j, 1] = bi
             C[ui] += 1
             C[ai] += 1
             if bi != ai:
@@ -213,6 +225,7 @@ def run_chunk(t, u, a, b, du, lam, chain, pos, day0,
                     Bh[h] = cl + li if cl > 0.0 else NEG
                     if Wh[h] > W:
                         W = Wh[h]
+                        hop = h + 1
                     if Bh[h] > base:
                         base = Bh[h]
                 for h in range(L - 1):
@@ -224,6 +237,8 @@ def run_chunk(t, u, a, b, du, lam, chain, pos, day0,
                                     sh_node, sh_layer, sh_val, sh_t, sh_cnt, sh_len)
             out_W[pos[i]] = W
             out_base[pos[i]] = base                           # same event without the chain's own history
+            out_lam[pos[i]] = li
+            out_hop[pos[i]] = hop
 
 
 class Engine:
@@ -259,6 +274,11 @@ class Engine:
         self.Su = np.zeros(n_nodes)
         self.Nu = np.zeros(n_nodes)
         self.Tu = np.zeros(n_nodes, np.int64)
+        nb = max(len(self.hs), 1)
+        self.fa_feat = np.zeros((n_users, n_days, nb, 4), np.float32)
+        self.fa_ab = np.full((n_users, n_days, nb, 2), -1, np.int32)
+        self.out_lam = np.full(max(n_chain_events, 1), np.nan)
+        self.out_hop = np.zeros(max(n_chain_events, 1), np.int64)
 
     def feed(self, t, u, a, b, du, lam, chain, pos):
         run_chunk(t, u, a, b, du, lam, chain, pos, self.day0,
@@ -267,4 +287,5 @@ class Engine:
                   self.sh_node, self.sh_layer, self.sh_val, self.sh_t, self.sh_cnt, self.sh_len,
                   self.out_W, self.out_base,
                   self.mode, self.alpha, self.beta, self.H,
-                  self.selfnorm, self.Su, self.Nu, self.Tu, self.tau_norm, self.c0, self.lam_cap)
+                  self.selfnorm, self.Su, self.Nu, self.Tu, self.tau_norm, self.c0, self.lam_cap,
+                  self.fa_feat, self.fa_ab, self.out_lam, self.out_hop)
