@@ -30,7 +30,7 @@ import torch
 import torch.nn as nn
 import yaml
 
-from chainid.metrics import ChainResult, summarize
+from chainid.edge_eval import evaluate, redteam_sanity
 
 LANL = Path("data/processed/lanl")
 SPLITS = {k: tuple(v) for k, v in yaml.safe_load(open("configs/data.yaml"))["lanl"]["split_days"].items()}
@@ -172,60 +172,10 @@ def main():
         g = ch[ch.hr == hr]
         ch.loc[g.index, "score_euler"] = s[n_clean:]
     pair = pd.concat(pair, ignore_index=True)
-    # sanity check against the published setting: the real LANL red-team authentications
-    rt = c.execute(f"select distinct (time - 1) // {HOUR} hr, src_host, dst_host from '{LANL}/redteam/*.parquet' "
-                   "where src_host <> dst_host").df()
-    rt["si"], rt["ti"] = hosts.get_indexer(rt.src_host.astype(str)), hosts.get_indexer(rt.dst_host.astype(str))
-    m = pair.merge(rt[["hr", "si", "ti"]].assign(red=1), on=["hr", "si", "ti"], how="left")
-    m["red"] = m.red.fillna(0)
-    days_rt = set((rt.hr // 24).unique())
-    mm = m[(m.hr // 24).isin(days_rt)]
-    from sklearn.metrics import roc_auc_score, average_precision_score
-    redteam = {"n_red_pairs": int(mm.red.sum()), "n_pairs": len(mm),
-               "auc": round(float(roc_auc_score(mm.red, mm.s)), 4),
-               "ap": round(float(average_precision_score(mm.red, mm.s)), 5)}
-    log("red-team sanity check", redteam)
-    # clean events -> user-day max and the user's running-max records (first-alert time for any threshold)
-    c.register("pair", pair)
-    c.register("hv", pd.DataFrame({"h": hosts, "i": np.arange(len(hosts))}))
-    rec = []
-    for d in DAYS:
-        rec.append(c.execute(f"""select src_user u, {d} d, time t, s from (
-            select e.src_user, e.time, p.s, max(p.s) over (partition by e.src_user order by e.time
-                   rows between unbounded preceding and 1 preceding) prev
-            from '{LANL}/scores/day={d:02d}.parquet' e join hv a on e.src_host = a.h join hv b on e.dst_host = b.h
-            join pair p on p.hr = (e.time - 1) // {HOUR} and p.si = a.i and p.ti = b.i
-            where e.src_host <> e.dst_host) where prev is null or s > prev""").df())
-    rec = pd.concat(rec, ignore_index=True)
-    umax = rec.groupby(["u", "d"]).s.max()
-    (va, vb), (ta, tb) = SPLITS["val"], SPLITS["test"]
-
-    def thr(lo, hi):
-        m = np.sort(umax[(umax.index.get_level_values(1) >= lo) & (umax.index.get_level_values(1) <= hi)].to_numpy())[::-1]
-        return [float(m[B * (hi - lo + 1) - 1]) for B in BUDGETS]
-
-    hs = {**{str(B): h for B, h in zip(BUDGETS, thr(va, vb))}, **{f"{B}eq": h for B, h in zip(BUDGETS, thr(ta, tb))}}
-    ch["d"] = (ch.t - 1) // 86400 + 1
-    link_times = links.sort_values("t").groupby("chain_id").t.apply(list).to_dict()
-    meta = links.groupby("chain_id")[["split", "is_decoy"]].first()
-    tm = umax[(umax.index.get_level_values(1) >= ta) & (umax.index.get_level_values(1) <= tb)]
-    res = {"seed": args.seed, "epochs": args.epochs, "n_hosts": len(hosts), "redteam_sanity": redteam,
-           "chains_with_remote_auth_link": round(float(meta.index.isin(ch.chain_id).mean()), 4)}
-    for key, h in hs.items():
-        fa = rec[rec.s >= h].groupby(["u", "d"]).t.min()
-        prior = fa.reindex(pd.MultiIndex.from_arrays([ch.user.astype(str), ch.d])).to_numpy()
-        hit = (ch.score_euler >= h) & ~(prior <= ch.t.to_numpy())
-        first = ch[hit].groupby("chain_id").t.min()
-        res[f"h@{key}"] = round(h, 3)
-        res[f"fp_test@{key}"] = round(float((tm >= h).sum() / (tb - ta + 1)), 1)
-        for (sp, dec), g in meta.groupby(["split", "is_decoy"]):
-            if sp == "train":
-                continue
-            sm = summarize([ChainResult(cid, link_times[cid], first.get(cid)) for cid in g.index])
-            tag = f"{sp}{'_decoy' if dec else ''}"
-            res[f"{tag}.recall@{key}"] = round(sm["chain_recall"], 4)
-            res[f"{tag}.dpr@{key}"] = round(sm["mean_dpr_detected"], 4)
-        log(f"budget {key}: h={h:.3f} test recall {res[f'test.recall@{key}']:.3f} fp/day {res[f'fp_test@{key}']}")
+    res = {"seed": args.seed, "epochs": args.epochs, "n_hosts": len(hosts)}
+    res["redteam_sanity"] = redteam_sanity(c, pair, hosts, HOUR)
+    log("red-team sanity check", res["redteam_sanity"])
+    evaluate(c, pair, HOUR, ch.drop(columns="score").rename(columns={"score_euler": "score"}), links, hosts, res)
     Path(f"runs/euler_seed{args.seed}.json").write_text(json.dumps(res, indent=1))
 
 
