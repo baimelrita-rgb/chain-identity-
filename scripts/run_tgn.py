@@ -131,7 +131,8 @@ def main():
             s, d, t, msg = S[sl], D[sl], T[sl], MSG[sl]
             neg = torch.randint(0, n, (len(s),), generator=g)
             opt.zero_grad()
-            z = m.embed(torch.cat([s, d, neg]).unique(), T, MSG)
+            # LastNeighborLoader numbers inserted events from 0 after reset -> index the train slice
+            z = m.embed(torch.cat([s, d, neg]).unique(), T[lo:hi], MSG[lo:hi])
             pos, ng = m.logits(z, s, d), m.logits(z, s, neg)
             loss = lossf(pos, torch.ones_like(pos)) + lossf(ng, torch.zeros_like(ng))
             m.memory.update_state(s, d, t, msg)
