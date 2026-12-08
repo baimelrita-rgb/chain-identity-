@@ -1,0 +1,47 @@
+# Benchmark v3 results (seed 0)
+
+v3 changes the proc injection: process-start times are replayed from the account's own real process starts.
+v1 used the host's times and v2 the account's LogOn times; both left a timing artifact and inflated s_time.
+v1/v2 numbers in RESULTS_PATHGLR.md / RESULTS_TRIAGE.md are superseded.
+
+## Proc realism (GBDT 5-fold AUC, injected vs real; `runs/proc_realism_seed0.json`)
+| | v1 | v2 | v3 |
+|---|---|---|---|
+| artifact features, host-stratified | 0.735 | 0.779 | 0.739 |
+| artifact, same-user reference | - | 0.762 | 0.705 |
+| account activity +-1 h (same users) | - | 0.659 | **0.551** |
+| s_time mean, injected vs real | 4.88 vs 3.88 | 5.48 vs 3.88 | 4.28 vs 3.87 |
+The remaining artifact is mainly host activity (0.60-0.62): the account acts on a host that is not its usual
+one, at a moment that is quiet there. This is partly inherent to lateral movement. Auth links: 0.60-0.64.
+
+## Main results, test chain recall at equal false alarms (B benign alerting user-days per test day)
+| method | @10 | @100 | @1000 | DPR@100 | recall50@100 | decoy@100 |
+|---|---|---|---|---|---|---|
+| Euler (GCN+GRU link prediction, reimpl.) | 0.2% | 1.6% | 8.2% | 0.52 | | |
+| point(lam raw) | 1.6% | 22.2% | 54.8% | 0.65 | 8.0% | 9.1% |
+| point(lam') | 3.1% | 25.5% | 54.4% | 0.61 | 10.7% | 10.7% |
+| user-CUSUM(lam') | 0.05% | 1.5% | 34.1% | | | |
+| **Path-GLR** (a=0, b=log 3, L=8) | **33.8%** | **42.8%** | 53.9% | 0.60 | 18.2% | 16.7% |
+| Path-GLR L=4 | 21.7% | 43.9% | 57.3% | 0.60 | 18.7% | 16.2% |
+Val-calibrated (deployable): Path-GLR 36.4 / 46.0 / 51.0 vs point(lam') 6.1 / 22.2 / 54.4.
+
+Euler sanity check on the real LANL red-team authentications: AUC 0.90, AP 0.001 (published setting), so the
+reimplementation works. It fails on the chains because they mostly use familiar edges (familiar_prob) that a
+link predictor considers likely. Euler only sees remote auth links (77% of chains have one).
+
+## Post-alert triage (equal FA, B alerts/day reach the analyst; stage 1 at K*B)
+| B | K | stage 2 | all test | noisy chains* | quiet chains | decoy |
+|---|---|---|---|---|---|---|
+| 10 | 1 | none (Path-GLR) | 33.8% | 32.9% | 33.8% | 12.1% |
+| 10 | 10 | none (first crossing) | 32.8% | 33.9% | 32.7% | 12.2% |
+| 10 | 10 | rule: novelty first | 31.8% | **16.4%** | 33.4% | 12.2% |
+| 10 | 10 | learned triage | **42.9%** | **46.7%** | 42.5% | 17.0% |
+| 100 | 1 | none (Path-GLR) | 43.3% | 49.7% | 42.6% | 17.1% |
+| 100 | 10 | rule: novelty first | 34.9% | 27.9% | 42.9% | 14.9% |
+| 100 | 10 | learned triage | **58.0%** | **62.3%** | 53.1% | 26.3% |
+\* noisy = the chain touches a user or host that alerted on the clean stream in the 28 days before it started
+(10% of test chains at B=10/K=10, 53% at B=100/K=10).
+
+Stress test: the recurrence *rule* collapses on chains that hide in noisy entities, but the learned triage does
+not. It improves noisy chains as much as quiet ones, so its gain is not just "suppress repeat offenders".
+Remaining caveat: this is a stratification of generated chains, not an adaptive adversary.
