@@ -46,3 +46,13 @@ link predictor considers likely. Euler only sees remote auth links (77% of chain
 Stress test: the recurrence *rule* collapses on chains that hide in noisy entities, but the learned triage does
 not. It improves noisy chains as much as quiet ones, so its gain is not just "suppress repeat offenders".
 Remaining caveat: this is a stratification of generated chains, not an adaptive adversary.
+
+## Auth-only ablation on v3 (proc stream removed from engine and evidence)
+| method | equal FA @10 / 100 / 1000 | val-calibrated @10 / 100 / 1000 |
+|---|---|---|
+| point(lam') auth-only | 1.3 / 15.2 / 40.1 | 1.5 / 12.8 / 40.2 |
+| user-CUSUM auth-only | 0.05 / 0.4 / 15.9 | |
+| **Path-GLR auth-only** | **19.9 / 32.5 / 42.3** | 28.1 / 35.0 / 37.7 |
+| Path-GLR auth+proc | 33.8 / 42.8 / 53.9 | 36.4 / 46.0 / 51.0 |
+Path-GLR's advantage over point detection holds without proc (x15 at 10/day, x2 at 100/day). Proc adds
+recall at every budget.
