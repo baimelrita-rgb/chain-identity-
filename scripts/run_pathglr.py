@@ -197,15 +197,16 @@ def evaluate(cfg, cache, vocab, cev, links, n_chains):
     n_nodes = vocab.nu + len(vocab.hosts)
     e1 = run_pass(cache, cfg, [], n_nodes, vocab.nu, n_chains, len(cev))
     (va, vb), (ta, tb) = SPLITS["val"], SPLITS["test"]
-    def thresholds(lo, hi):
+    def thresholds(lo, hi, budgets=BUDGETS):
         vm = e1.umax[:, lo:hi + 1].ravel()
         vm = np.sort(vm[np.isfinite(vm)])[::-1]
-        return [float(vm[B * (hi - lo + 1) - 1]) for B in BUDGETS]
+        return [float(vm[int(B * (hi - lo + 1)) - 1]) for B in budgets]
     # deployable thresholds from validation days, plus an "equal false-alarm" control: thresholds set on the
     # clean TEST days so that every method produces exactly B benign alerting user-days per test day
     hs = thresholds(va, vb)
     hs_eq = thresholds(ta, tb)
-    e2 = run_pass(cache, cfg, hs + hs_eq, n_nodes, vocab.nu, n_chains, len(cev))
+    hs_half = thresholds(ta, tb, [B / 2 for B in BUDGETS])    # half budgets for the two-detector union
+    e2 = run_pass(cache, cfg, hs + hs_eq + hs_half, n_nodes, vocab.nu, n_chains, len(cev))
     W = e2.out_W[:len(cev)]
     tm = e1.umax[:, ta:tb + 1]
     out = {"config": cfg["name"], **{k: v for k, v in cfg.items() if k != "name"}}
@@ -239,6 +240,49 @@ def evaluate(cfg, cache, vocab, cev, links, n_chains):
         out[f"redteam.userday_recall_after_start@{B}"] = round(float(after.mean()), 4)
         out[f"redteam.user_recall@{B}"] = round(float(pd.Series(day_hit).groupby(rt.user).any().mean()), 4)
     out["redteam.n_userdays"] = len(rt)
+    # state needed to evaluate a union of two detectors, each at half the budget (equal-FA thresholds)
+    k0 = 2 * len(BUDGETS)
+    ev_u, ev_d = cev.u.to_numpy(), cev.day.to_numpy()
+    out["_half"] = {"h": hs_half, "W": W.copy(),
+                    "fa": np.stack([e2.first_alert[ev_u, ev_d, k0 + j] for j in range(len(BUDGETS))], 1),
+                    "rt_fa": np.stack([e2.first_alert[rt.u.to_numpy(), rt.d.to_numpy(), k0 + j]
+                                       for j in range(len(BUDGETS))], 1),
+                    "tm": np.stack([tm >= h for h in hs_half], 0)}
+    return out
+
+
+def union_rows(rows, cev, links, vocab):
+    """Two detectors side by side, each with half of the analyst budget (equal-FA thresholds on test days):
+    the raw point detector for loud events and Path-GLR for quiet chains. Exact attribution: a chain event
+    counts if it crosses either threshold and its user has not alerted in either stream earlier that day."""
+    by = {r["config"]: r for r in rows}
+    pairs = [("point(lam raw)", c) for c in by if c.startswith("path-GLR") and "point(lam raw)" in by]
+    rt = redteam_userdays(vocab)
+    (ta, tb) = SPLITS["test"]
+    link_times = links.sort_values("t").groupby("chain_id").t.apply(list).to_dict()
+    meta = links.groupby("chain_id")[["split", "is_decoy"]].first()
+    out = []
+    for a, b in pairs:
+        A, Bh = by[a]["_half"], by[b]["_half"]
+        r = {"config": f"union[{a} + {b}]"}
+        for j, B in enumerate(BUDGETS):
+            fa = np.minimum(A["fa"][:, j], Bh["fa"][:, j])
+            hit = ((A["W"] >= A["h"][j]) | (Bh["W"] >= Bh["h"][j])) & (fa > cev.t.to_numpy())
+            first = cev[hit].groupby("chain_id").t.min()
+            r[f"fp_test@{B}eq"] = round(float((A["tm"][j] | Bh["tm"][j]).sum() / (tb - ta + 1)), 1)
+            for (sp, dec), g in meta.groupby(["split", "is_decoy"]):
+                if sp == "train":
+                    continue
+                sm = summarize([ChainResult(c, link_times[c], first.get(c)) for c in g.index])
+                tag = f"{sp}{'_decoy' if dec else ''}"
+                r[f"{tag}.recall@{B}eq"] = round(sm["chain_recall"], 4)
+                r[f"{tag}.dpr@{B}eq"] = round(sm["mean_dpr_detected"], 4)
+            hit_rt = (np.minimum(A["rt_fa"][:, j], Bh["rt_fa"][:, j]) < np.iinfo(np.int32).max)
+            r[f"redteam.userday_recall@{B}eq"] = round(float(hit_rt.mean()), 4)
+            r[f"redteam.user_recall@{B}eq"] = round(float(pd.Series(hit_rt).groupby(rt.user).any().mean()), 4)
+        out.append(r)
+        log(f"{r['config']}: test recall " + " / ".join(f"{r[f'test.recall@{B}eq']:.3f}" for B in BUDGETS)
+            + "  red-team user-days " + " / ".join(f"{r[f'redteam.userday_recall@{B}eq']:.3f}" for B in BUDGETS))
     return out
 
 
@@ -294,13 +338,16 @@ def main():
             + " / ".join(f"{r[f'test.recall@{B}']:.3f}" for B in BUDGETS)
             + f"   val@100: {r['val.recall@100']:.3f}")
     tag = f"_{args.tag}" if args.tag else ""
+    unions = union_rows(rows, cev, links, vocab)
+    for r in rows:
+        r.pop("_half", None)
     pd.concat([r.pop("_per_chain") for r in rows]).rename_axis("chain_id").reset_index().to_parquet(
         f"runs/pathglr_seed{args.seed}{tag}_chains.parquet")
     df = pd.DataFrame(rows)
     paths = df[df["mode"] == PATH]
     best = (paths.sort_values(["val.recall@100", "val.recall@10"], ascending=False).iloc[0]["config"]
             if len(paths) else None)
-    res = {"seed": args.seed, "evidence": diag, "selected_on_val": best, "rows": rows}
+    res = {"seed": args.seed, "evidence": diag, "selected_on_val": best, "rows": rows, "union": unions}
     Path(f"runs/pathglr_seed{args.seed}{tag}.json").write_text(json.dumps(res, indent=1, default=float))
     df.to_csv(f"runs/pathglr_seed{args.seed}{tag}.csv", index=False)
     cols = ["config"] + [f"test.recall@{B}" for B in BUDGETS] + ["test.dpr@100", "test_decoy.recall@100",
