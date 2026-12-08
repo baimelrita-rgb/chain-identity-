@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from chainid.evidence import FEATURES, EvidenceModel, PValueEvidence
+from chainid.evidence import FEATURES, ComponentPValueEvidence, EvidenceModel, PValueEvidence
 from chainid.metrics import ChainResult, summarize
 from chainid.pathglr import PATH, POINT, USER_CUSUM, Engine
 
@@ -58,7 +58,7 @@ def files(kind, a, b):
 
 
 def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[EvidenceModel, dict]:
-    if EVIDENCE[0] == "pcal":
+    if EVIDENCE[0] in ("pcal", "pcalc"):
         return pcal_evidence(links, seed, n_neg)
     em, diag, c = EvidenceModel(seed), {}, con()
     (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
@@ -89,17 +89,19 @@ def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[Evidence
 def pcal_evidence(links: pd.DataFrame, seed: int, n_ref: int):
     """Label-free evidence: benign reference = point-detector scores of a sample of train-day events."""
     from sklearn.metrics import roc_auc_score
-    em, diag, c = PValueEvidence(0.5), {}, con()
+    comp = EVIDENCE[0] == "pcalc"
+    em, diag, c = (ComponentPValueEvidence(0.5) if comp else PValueEvidence(0.5)), {}, con()
     (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
     for kind in KINDS:
-        ref = c.execute(f"select score from read_parquet({files(kind, ta, tb)}) "
-                        f"using sample {n_ref} rows (reservoir, {seed})").fetchnumpy()["score"]
-        em.fit_benign(kind, ref)
-        vneg = c.execute(f"select score from read_parquet({files(kind, va, vb)}) "
+        cols = ", ".join(ComponentPValueEvidence.COMPONENTS[kind]) if comp else "score"
+        ref = c.execute(f"select {cols} from read_parquet({files(kind, ta, tb)}) "
+                        f"using sample {n_ref} rows (reservoir, {seed})").df()
+        em.fit_benign(kind, ref if comp else ref.score.to_numpy())
+        vneg = c.execute(f"select {cols} from read_parquet({files(kind, va, vb)}) "
                          f"using sample 200000 rows (reservoir, {seed})").df()
         vpos = links[(links.split == "val") & (links.kind == kind) & links.score.notna()]
         ln, lp = em.llr(kind, vneg), em.llr(kind, vpos)
-        diag[kind] = {"evidence": "pcal kappa=0.5", "val_E0_exp_lam": round(float(np.exp(ln).mean()), 3),
+        diag[kind] = {"evidence": f"{EVIDENCE[0]} kappa=0.5", "val_E0_exp_lam": round(float(np.exp(ln).mean()), 3),
                       "val_benign_mean_llr": round(float(ln.mean()), 3), "val_chain_mean_llr": round(float(lp.mean()), 3),
                       "val_auc": round(float(roc_auc_score(np.r_[np.zeros(len(ln)), np.ones(len(lp))], np.r_[ln, lp])), 4)}
         log(f"evidence[{kind}]", diag[kind])
@@ -294,13 +296,13 @@ def main():
     ap.add_argument("--only", default="", help="comma-separated substrings of config names to run")
     ap.add_argument("--tag", default="", help="suffix of the output files")
     ap.add_argument("--kinds", default="auth,proc", help="streams fed to the engine, e.g. 'auth'")
-    ap.add_argument("--evidence", default="learned", choices=["learned", "pcal"])
+    ap.add_argument("--evidence", default="learned", choices=["learned", "pcal", "pcalc"])
     ap.add_argument("--cache", default="", help="override the day-cache directory")
     args = ap.parse_args()
     bench = Path(f"data/benchmark/seed={args.seed}")
     KINDS[:] = args.kinds.split(",")
     EVIDENCE[0] = args.evidence
-    sfx = ("" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)) + ("_pcal" if args.evidence == "pcal" else "")
+    sfx = ("" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)) + ("" if args.evidence == "learned" else f"_{args.evidence}")
     cache = Path(args.cache or f"data/pathglr/seed={args.seed}{sfx}")
     links = pd.read_parquet(bench / "links.parquet")
     em, diag = train_evidence(links, args.seed, args.n_neg)

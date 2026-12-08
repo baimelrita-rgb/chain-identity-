@@ -81,3 +81,26 @@ class PValueEvidence:
         ge = len(ref) - np.searchsorted(ref, s, side="left")
         p = (1.0 + ge) / (len(ref) + 1.0)
         return np.log(self.kappa) + (self.kappa - 1.0) * np.log(p)
+
+
+class ComponentPValueEvidence(PValueEvidence):
+    """Label-free evidence from every rarity component separately: lam = log mean_k kappa * p_k^(kappa - 1).
+
+    Each component's benign p-value is calibrated to an e-value and the e-values are averaged; an average of
+    e-values is an e-value, so E_0[e^lam] <= 1 still holds, and an event that is extreme in a single component is
+    not washed out by the sum score.
+    """
+
+    COMPONENTS = {"auth": ["s_uh", "s_sd", "s_ctx", "s_time", "s_fan"], "proc": ["s_hp", "s_up", "s_uh", "s_time"]}
+
+    def fit_benign(self, kind: str, df: pd.DataFrame) -> "ComponentPValueEvidence":
+        self.ref[kind] = {c: np.sort(df[c].to_numpy(dtype=np.float64)) for c in self.COMPONENTS[kind]}
+        return self
+
+    def llr(self, kind: str, df: pd.DataFrame) -> np.ndarray:
+        es = []
+        for c, ref in self.ref[kind].items():
+            s = df[c].to_numpy(dtype=np.float64)
+            p = (1.0 + len(ref) - np.searchsorted(ref, s, side="left")) / (len(ref) + 1.0)
+            es.append(self.kappa * p ** (self.kappa - 1.0))
+        return np.log(np.mean(es, axis=0))
