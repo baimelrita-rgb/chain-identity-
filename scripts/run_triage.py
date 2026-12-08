@@ -118,7 +118,22 @@ def budget_threshold(scores, n_days, B):
     return float(s[k - 1]) if k <= len(s) else -np.inf
 
 
-def recall_table(ca, passed, links, cev_chains):
+def chain_noise(cev, tabs):
+    """Stress-test strata: does the chain touch an entity (user, src or dst host) that alerted on the clean
+    stream in the 28 days before the chain started? Such chains 'hide in the noise' that triage suppresses."""
+    alerted, cum_user, host_days, _, _ = tabs
+    start = cev.groupby("chain_id").day.min()
+    out = {}
+    for cid, g in cev.groupby("chain_id"):
+        d = int(start[cid])
+        lo = max(d - HIST, 0)
+        noisy = any(cum_user[u, d - 1] - (cum_user[u, lo - 1] if lo > 0 else 0) > 0 for u in set(g.u)) if d > 0 else False
+        noisy = noisy or any(recur(host_days.get(int(h)), d) > 0 for h in set(g.a) | set(g.b))
+        out[cid] = noisy
+    return pd.Series(out)
+
+
+def recall_table(ca, passed, links, noisy=None):
     link_times = links.sort_values("t").groupby("chain_id").t.apply(list).to_dict()
     meta = links.groupby("chain_id")[["split", "is_decoy"]].first()
     first = ca[passed].groupby("chain_id").t.min()
@@ -126,11 +141,18 @@ def recall_table(ca, passed, links, cev_chains):
     for (sp, dec), g in meta.groupby(["split", "is_decoy"]):
         if sp != "test":
             continue
-        sm = summarize([ChainResult(c, link_times[c], first.get(c)) for c in g.index])
-        tag = f"{sp}{'_decoy' if dec else ''}"
-        res[f"{tag}.recall"] = round(sm["chain_recall"], 4)
-        res[f"{tag}.dpr"] = round(sm["mean_dpr_detected"], 4)
-        res[f"{tag}.recall50"] = round(sm["recall@50%"], 4)
+        groups = {"": g.index}
+        if noisy is not None and not dec:
+            nz = noisy.reindex(g.index).fillna(False).astype(bool)
+            groups.update({"_noisy": g.index[nz.to_numpy()], "_quiet": g.index[~nz.to_numpy()]})
+            res["test.frac_noisy"] = round(float(nz.mean()), 4)
+        for sfx, ids in groups.items():
+            sm = summarize([ChainResult(c, link_times[c], first.get(c)) for c in ids])
+            tag = f"{sp}{'_decoy' if dec else ''}{sfx}"
+            res[f"{tag}.recall"] = round(sm["chain_recall"], 4)
+            if sfx == "":
+                res[f"{tag}.dpr"] = round(sm["mean_dpr_detected"], 4)
+                res[f"{tag}.recall50"] = round(sm["recall@50%"], 4)
     return res
 
 
@@ -166,6 +188,7 @@ def main():
         tabs = history_tables(e2.first_alert, e2.fa_ab, e1.umax, j)
         ca = featurize(chain_alerts(e2, j, h, cev), tabs)
         ca["split"] = ca.chain_id.map(split_of)
+        noisy = chain_noise(cev[cev.chain_id.map(split_of) == "test"], tabs)
         cl = {nm: featurize(clean_alerts(e2, j, lo, hi), tabs)
               for nm, (lo, hi) in {"train": (tra, trb), "val": (va, vb), "test": (ta, tb)}.items()}
         n_days = {"train": trb - tra + 1, "val": vb - va + 1, "test": tb - ta + 1}
@@ -199,9 +222,10 @@ def main():
             passed = pd.Series(f(ct) >= h2, index=ct.index)
             r = {"B": B, "K": K, "calibration": cal, "stage2": sname, "h1": round(h, 3),
                  "fp_final_per_test_day": round(fp, 1),
-                 "stage1_chain_alerts_test": int(len(ct)), **recall_table(ct, passed, links, None)}
+                 "stage1_chain_alerts_test": int(len(ct)), **recall_table(ct, passed, links, noisy)}
             rows.append(r)
             log(f"B={B:4d} K={K:2d} {cal:3s} {sname:22s} test recall {r['test.recall']:.3f} "
+                f"noisy {r['test_noisy.recall']:.3f} quiet {r['test_quiet.recall']:.3f} "
                 f"decoy {r['test_decoy.recall']:.3f} dpr {r['test.dpr']:.3f} fp/day {fp:.1f}")
         if K == 10 and cal == "eq":
             imp = dict(zip(FEATS, np.round(perm_importance(gb, cl["test"], ca[ca.split == "test"]), 4)))

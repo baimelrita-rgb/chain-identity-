@@ -148,6 +148,8 @@ def replay_time(ctx: Context, user: str, target: int, rng: np.random.Generator, 
     The attacker acts when the real user is active, so the injected link inherits the user's contemporaneous
     rhythm (weekdays, holidays, shifts) instead of a profile learned from earlier weeks.
     """
+    if kind == "proc":
+        return _proc_time(ctx, user, host, target, rng, window_h)
     ts = ctx.user_times.get(user) if kind == "auth" else ctx.host_times[kind].get(host)
     # flows: collection coverage varies by host and day, so a flow is only emitted when the host's flows were
     # actually being recorded near the target time; otherwise the step is "unobserved" (returns None)
@@ -161,6 +163,37 @@ def replay_time(ctx: Context, user: str, target: int, rng: np.random.Generator, 
                 return int(ts[int(rng.integers(lo, hi))] + rng.integers(-60, 61))
         if kind == "flow":
             return None
+    return sample_time_near(target, ctx.profiles.get(user, ctx.global_profile), rng, window_h=window_h)
+
+
+def _proc_time(ctx: Context, user: str, host: str, target: int, rng: np.random.Generator, window_h: int,
+               near_s: int = 3600) -> int:
+    """Process start inside the account's real activity, preferring moments when the host is active too.
+
+    Replaying the host's process times alone (v1) put injected starts where the account was idle (realism
+    discriminator AUC 0.67 on account activity +-1 h). Candidates are the user's real LogOn times within
+    +-window_h (widened up to 7x); among them, those with a real process start on ``host`` within +-1 h are
+    preferred.
+    """
+    ut = ctx.user_times.get(user)
+    ht = ctx.host_times["proc"].get(host)
+    if ut is not None:
+        for w in (window_h, 3 * window_h, 7 * window_h):
+            lo, hi = np.searchsorted(ut, [target - w * HOUR, target + w * HOUR])
+            if hi > lo:
+                cand = ut[lo:hi]
+                if ht is not None and len(ht):
+                    j = np.searchsorted(ht, cand)
+                    dprev = np.abs(cand - ht[np.clip(j - 1, 0, len(ht) - 1)])
+                    dnext = np.abs(ht[np.clip(j, 0, len(ht) - 1)] - cand)
+                    both = cand[np.minimum(dprev, dnext) <= near_s]
+                    if len(both):
+                        cand = both
+                return int(cand[int(rng.integers(len(cand)))] + rng.integers(-60, 61))
+    if ht is not None:
+        lo, hi = np.searchsorted(ht, [target - window_h * HOUR, target + window_h * HOUR])
+        if hi > lo:
+            return int(ht[int(rng.integers(lo, hi))] + rng.integers(-60, 61))
     return sample_time_near(target, ctx.profiles.get(user, ctx.global_profile), rng, window_h=window_h)
 
 
