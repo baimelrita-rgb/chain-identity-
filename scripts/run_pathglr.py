@@ -39,6 +39,7 @@ SPLITS = {k: tuple(v) for k, v in yaml.safe_load(open("configs/data.yaml"))["lan
 BUDGETS = [10, 100, 1000]
 DAYS = range(1, 59)
 SCORES = {"auth": "scores", "proc": "proc_scores"}
+KINDS = list(SCORES)                  # streams that feed the engine (--kinds auth for the auth-only ablation)
 
 
 def log(*a):
@@ -58,7 +59,7 @@ def files(kind, a, b):
 def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[EvidenceModel, dict]:
     em, diag, c = EvidenceModel(seed), {}, con()
     (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
-    for kind in SCORES:
+    for kind in KINDS:
         cols = ", ".join(FEATURES[kind])
         pos = links[(links.split == "train") & (links.kind == kind) & links.score.notna()]
         neg = c.execute(f"select {cols} from read_parquet({files(kind, ta, tb)}) "
@@ -106,9 +107,9 @@ class Vocab:
 
 
 def chain_events(links, vocab, em):
-    ev = links[links.kind.isin(list(SCORES)) & links.observed.astype(bool) & links.score.notna()].copy()
+    ev = links[links.kind.isin(KINDS) & links.observed.astype(bool) & links.score.notna()].copy()
     ev["lam"] = 0.0
-    for kind in SCORES:
+    for kind in KINDS:
         m = ev.kind == kind
         ev.loc[m, "lam"] = em.llr(kind, ev[m])
     ev["u"] = vocab.u(ev.user)
@@ -129,7 +130,7 @@ def build_cache(cache: Path, vocab: Vocab, em: EvidenceModel, cev: pd.DataFrame,
         au = c.execute(f"select time, src_user, src_host, dst_host, dst_user, {', '.join(FEATURES['auth'])} "
                        f"from '{LANL}/scores/day={d:02d}.parquet'").df()
         pr = c.execute(f"select time, \"user\", host, {', '.join(FEATURES['proc'])} "
-                       f"from '{LANL}/proc_scores/day={d:02d}.parquet'").df()
+                       f"from '{LANL}/proc_scores/day={d:02d}.parquet'" + ("" if "proc" in KINDS else " limit 0")).df()
         ch = cev[cev.day == d]
         u_au, u_pr = vocab.u(au.src_user), vocab.u(pr.user)
         du = vocab.u(au.dst_user)
@@ -141,7 +142,7 @@ def build_cache(cache: Path, vocab: Vocab, em: EvidenceModel, cev: pd.DataFrame,
             "a": np.r_[vocab.h(au.src_host), h_pr, ch.a].astype(np.int64),
             "b": np.r_[vocab.h(au.dst_host), h_pr, ch.b].astype(np.int64),
             "du": np.r_[np.where(du != u_au, du, -1), np.full(len(pr), -1), ch.du].astype(np.int64),
-            "lam": np.r_[em.llr("auth", au), em.llr("proc", pr), ch.lam].astype(np.float64),
+            "lam": np.r_[em.llr("auth", au), em.llr("proc", pr) if len(pr) else np.zeros(0), ch.lam].astype(np.float64),
             "chain": np.r_[np.full(len(au) + len(pr), -1), ch.chain_id.map(chain_idx)].astype(np.int64),
             "pos": np.r_[np.zeros(len(au) + len(pr)), ch.pos].astype(np.int64),
         }
@@ -203,13 +204,16 @@ def main():
     ap.add_argument("--rebuild-cache", action="store_true")
     ap.add_argument("--only", default="", help="comma-separated substrings of config names to run")
     ap.add_argument("--tag", default="", help="suffix of the output files")
+    ap.add_argument("--kinds", default="auth,proc", help="streams fed to the engine, e.g. 'auth'")
     args = ap.parse_args()
     bench = Path(f"data/benchmark/seed={args.seed}")
-    cache = Path(f"data/pathglr/seed={args.seed}")
+    KINDS[:] = args.kinds.split(",")
+    sfx = "" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)
+    cache = Path(f"data/pathglr/seed={args.seed}{sfx}")
     links = pd.read_parquet(bench / "links.parquet")
     em, diag = train_evidence(links, args.seed, args.n_neg)
     Path("runs").mkdir(exist_ok=True)
-    pickle.dump(em, open(f"runs/evidence_seed{args.seed}.pkl", "wb"))
+    pickle.dump(em, open(f"runs/evidence_seed{args.seed}{sfx}.pkl", "wb"))
     vocab = Vocab(links)
     chain_idx = {c: i for i, c in enumerate(links.chain_id.unique())}
     cev = chain_events(links, vocab, em)
