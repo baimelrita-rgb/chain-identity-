@@ -18,6 +18,7 @@ one, at a moment that is quiet there. This is partly inherent to lateral movemen
 | method | @10 | @100 | @1000 | DPR@100 | recall50@100 | decoy@100 |
 |---|---|---|---|---|---|---|
 | Euler (GCN+GRU link prediction, reimpl.) | 0.2% | 1.6% | 8.2% | 0.52 | | |
+| TGN (memory + temporal attention, PyG) | 0.1% | 0.5% | 9.9% | 0.39 | | |
 | point(lam raw) | 1.6% | 22.2% | 54.8% | 0.65 | 8.0% | 9.1% |
 | point(lam') | 3.1% | 25.5% | 54.4% | 0.61 | 10.7% | 10.7% |
 | user-CUSUM(lam') | 0.05% | 1.5% | 34.1% | | | |
@@ -25,8 +26,8 @@ one, at a moment that is quiet there. This is partly inherent to lateral movemen
 | Path-GLR L=4 | 21.7% | 43.9% | 57.3% | 0.60 | 18.7% | 16.2% |
 Val-calibrated (deployable): Path-GLR 36.4 / 46.0 / 51.0 vs point(lam') 6.1 / 22.2 / 54.4.
 
-Euler sanity check on the real LANL red-team authentications: AUC 0.90, AP 0.001 (published setting), so the
-reimplementation works. It fails on the chains because they mostly use familiar edges (familiar_prob) that a
+Sanity check on the real LANL red-team authentications (published setting): Euler AUC 0.90 / AP 0.001, TGN AUC
+0.94 / AP 0.0008, so both implementations work. Both are edge-level link predictors (10-min buckets for TGN). It fails on the chains because they mostly use familiar edges (familiar_prob) that a
 link predictor considers likely. Euler only sees remote auth links (77% of chains have one).
 
 ## Post-alert triage (equal FA, B alerts/day reach the analyst; stage 1 at K*B)
