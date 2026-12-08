@@ -1,0 +1,69 @@
+\section{Path-GLR}\label{sec:method}
+
+Path-GLR has three parts:
+\begin{itemize}
+  \item a per-event log-evidence $\lambda_i$;
+  \item a conditional self-normalization, which turns $\lambda_i$ into a fair bet $\lambda'_i$ for every entity;
+  \item a path statistic $W_i$, the best accumulated evidence over linked paths that end at $e_i$.
+\end{itemize}
+
+\subsection{Per-event evidence}\label{sec:evidence}
+
+\paragraph{Point-detector components}
+For every event we compute causal, Dirichlet-smoothed rarity scores against the history up to the previous day. For authentication: the rarity of the destination host for the account ($s_{uh}$), of the source--destination pair ($s_{sd}$), of the authentication context (type, logon type and outcome) for the account ($s_{ctx}$), of the hour-of-week ($s_{time}$), and the account's fan-out ($s_{fan}$). For process starts: the rarity of the process on the host ($s_{hp}$) and for the account ($s_{up}$), of the host for the account ($s_{uh}$), and of the hour ($s_{time}$). Their sum is the point-detector score $s(e)$.
+
+\paragraph{Learned evidence}
+The log-likelihood ratio $\lambda(e)=\log p_1(x_e)/p_0(x_e)$ is estimated by a gradient-boosted classifier trained on the train-split chain links (attack) and a sample of benign train-day events. Rarity features are monotone constraints. The sampling log-odds are subtracted, and the result is re-centred so that $\mathbb{E}_0[e^{\lambda}]=1$ on held-out benign events. This is a property of a likelihood ratio that the next steps rely on.
+
+\paragraph{Label-free evidence}
+To remove any dependence on attack labels, and on the generator that produced them, we also use the point detector alone. Let $p(e) = (1+\#\{r\in\mathcal{R}: r\ge s(e)\})/(|\mathcal{R}|+1)$ be the benign $p$-value of the score against a reference sample $\mathcal{R}$ of benign train-day scores. For $\kappa\in(0,1)$ the calibrator $f_\kappa(p)=\kappa p^{\kappa-1}$ maps $p$-values to e-values, since $\mathbb{E}_0[f_\kappa(p)]\le 1$ for any (super-)uniform $p$ \citep{vovk2021evalues}. We set
+\begin{equation}
+  \lambda(e) = \log\kappa + (\kappa-1)\log p(e), \qquad \kappa = 1/2 .
+\end{equation}
+Under benign behaviour $\mathbb{E}_0[e^{\lambda}]\le 1$ holds by construction (we measure \prelim{0.99} and \prelim{1.03} on validation days for authentication and process events).
+
+\subsection{Conditional self-normalization}\label{sec:selfnorm}
+$\mathbb{E}_0[e^\lambda]=1$ on average does not make $\lambda$ a fair bet for every entity. A server that receives unusual logons all day, or a user who runs a different tool every hour, has $\mathbb{E}[e^{\lambda}\mid\text{entity}]\gg 1$. Any accumulator then grows without bound on that entity's benign activity. We therefore track, for every account and host $n$, an exponentially discounted average of $e^{\min(\lambda,\bar\lambda)}$ over its past events:
+\[
+  S_n \leftarrow \delta S_n + e^{\min(\lambda,\bar\lambda)}, \qquad N_n \leftarrow \delta N_n + 1 ,
+\]
+with a half-life of 7 days. Before the update we correct the event's evidence by the worst offender among the entities it touches:
+\begin{equation}
+  \lambda'_i = \lambda_i - \max_{n\in\{u_i,a_i,b_i\}} \max\Big(0, \log\frac{S_n+c_0}{N_n+c_0}\Big).
+\end{equation}
+The prior pseudo-count $c_0=20$ shrinks new entities to the global calibration, and the cap $\bar\lambda=10$ keeps one extreme event from silencing an entity. For an entity whose events satisfy the global calibration the correction is $\approx 0$. For a chronically unusual entity it subtracts the entity's typical surplus, so only evidence beyond that entity's own norm can accumulate. Only benign-stream events update $S_n,N_n$ (Section~\ref{sec:protocol}).
+
+\subsection{Path statistic}\label{sec:path}
+A path ending at event $e_i$ is a sequence of linked events (Section~\ref{sec:problem}) $P=(e_{p_1},\dots,e_{p_m}=e_i)$, $m\le L$, with $t_i - t_{p_1}\le H$. Its score is
+\begin{equation}
+  \Lambda(P) = \sum_{j=1}^{m}\lambda'_{p_j} - \beta\,(m-1),
+\end{equation}
+and the statistic is the generalized likelihood ratio over all paths, with CUSUM-style restarts:
+\begin{equation}
+  W_i = \max\big\{\Lambda(P) : P \text{ ends at } e_i,\ \Lambda(P_{1:j})>0 \ \forall j<m\big\}.
+\end{equation}
+The cost $\beta$ per extension is the log-prior of choosing a successor: a path that is extended pays for the multiplicity of paths it could have followed. We use $\beta=\log 3$, one choice among the three ways an event can continue a path (same account, switched account, reached host).
+
+\paragraph{Layered dynamic program}
+$\Lambda$ is additive and the linkage rule depends only on the last event's entities. So $W_i$ can be computed exactly by keeping, for every node $n$ and layer $h<L$, the best score $M_h(n)$ of an $(h+1)$-event path whose last event \emph{exposes} $n$ (its account, its destination host or its switched-to account), together with that event's time $T_h(n)$:
+\begin{align}
+  W_i^{(0)} &= \lambda'_i, \\
+  W_i^{(h)} &= \lambda'_i - \beta + \max\big(\tilde M_{h-1}(u_i),\ \tilde M_{h-1}(a_i)\big), \quad h=1,\dots,L-1, \\
+  W_i &= \max_h W_i^{(h)},
+\end{align}
+where $\tilde M_{h}(n) = M_h(n)$ if $M_h(n)>0$ and $t_i-T_h(n)\le H$, and $-\infty$ otherwise. After the event, $M_h(n)\leftarrow\max(M_h(n), W_i^{(h)})$ for every exposed $n\in\{u_i,b_i,v_i\}$ and every $h<L-1$ with $W_i^{(h)}>0$. Each event costs $O(L)$ reads and writes, and the memory is $O(L\,|V|)$. With $L=8$ and $H=22$ days, the full 58-day LANL stream (\todo{N} events) is processed in \todo{time} on one CPU core. The DP is exact except at the horizon: a stored maximum that expires is not replaced by an older, lower one that is still valid. This only drops paths longer than $H$.
+
+\paragraph{Why it is calibrated}
+For a fixed path, if each $\lambda'$ is a conditional fair bet ($\mathbb{E}_0[e^{\lambda'}\mid\mathcal{F}]\le 1$), then $\exp\Lambda(P)$ is a non-negative supermartingale along the path. By Ville's inequality \citep{ville1939} it exceeds $e^{h}$ with probability at most $e^{-h}$. The maximum over paths costs a union bound over the number of candidate paths, and the per-extension cost $\beta$ charges each path for its branching. In consequence the benign distribution of $W$ is stationary rather than growing over time. Empirically the threshold at budget $B$ behaves like $\log(N/B)$ in the number $N$ of accounts. \todo{state as proposition with proof sketch; plot threshold vs.\ day}
+
+\paragraph{Alerting}
+An alert is raised for account $u_i$ when $W_i\ge h$, at most once per user-day. The threshold $h$ is the $(B\cdot D)$-th largest daily maximum of $W$ over $D$ validation days.
+
+\subsection{Post-alert triage}\label{sec:triage}
+Stage 1 runs Path-GLR at a looser threshold that yields $K\cdot B$ alerts per day. Stage 2 scores each alert (the first crossing of its user-day) with features available at alert time:
+\begin{itemize}
+  \item the alert itself: $W$, $\lambda'$, path length, identity switch, remote;
+  \item \emph{recurrence}: the number of days in the previous 28 on which the account, the source host, the destination host and the (account, destination) edge already alerted;
+  \item the account's history of daily maxima of $W$.
+\end{itemize}
+A gradient-boosted classifier, trained on train-split chain alerts against benign train-day alerts, ranks the alerts, and the top $B$ per day are passed to the analyst. All history features are computed from benign-stream alerts of earlier days only.

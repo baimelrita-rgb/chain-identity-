@@ -1,0 +1,19 @@
+\section{Problem formulation and threat model}\label{sec:problem}
+
+\paragraph{Event stream and identity graph}
+We observe a time-ordered stream of events $e_i = (t_i, u_i, a_i, b_i, v_i, x_i)$. Here $u_i$ is the acting account, $a_i$ the source host and $b_i$ the destination host ($a_i=b_i$ for local logons and process starts), $v_i$ an optional destination account (credential switch), and $x_i$ the event's attributes (logon/authentication type, process name, \dots). Accounts and hosts are the nodes of a dynamic identity graph, and every event touches up to four of them.
+
+\paragraph{Chains}
+A \emph{chain} is a sequence of events $C=(e_{c_1},\dots,e_{c_k})$, $3\le k\le 8$, with increasing timestamps, in which consecutive events are \emph{linked}: $e_{c_{j+1}}$ is performed by the same or the switched-to account of $e_{c_j}$ ($u_{c_{j+1}}\in\{u_{c_j},v_{c_j}\}$), or it continues from the host that $e_{c_j}$ reached ($a_{c_{j+1}} = b_{c_j}$). Gaps between consecutive steps range from hours to a week.
+
+\paragraph{Quiet chains}
+Let $s(e)$ be the score of a calibrated point detector and $\tau_B$ its threshold at an alert budget of $B$ alerting user-days per day. A chain is \emph{quiet at budget $B$} if $s(e_{c_j}) < \tau_B$ for all $j$. In our benchmark, \prelim{99.6\,\%} of test chains are quiet at $B=100$.
+
+\paragraph{Task and alert unit}
+At every event the detector outputs a statistic $W_i$ and raises an alert for account $u_i$ when $W_i\ge h$. Analysts investigate accounts, so the alert unit is the \emph{user-day}: repeated crossings by the same account on the same day form one alert. The threshold $h$ is set so that the benign stream produces $B$ alerting user-days per day.
+
+\paragraph{Threat model}
+The attacker holds valid credentials of at least one account (ATT\&CK T1078). They act when the compromised account is active, prefer paths the account or its host peers already use, and spread their steps over days. They can switch to credentials harvested on the way. They do not tamper with logs and cannot poison the benign history used to calibrate the detector. We assume that each step leaves at least one authentication or process-start record, but not that every step is observed (network flows are treated as unobserved).
+
+\paragraph{Detection Progress Ratio}
+For a detected chain with first attributable alert at time $t^\ast$, $\mathrm{DPR} = |\{j: t_{c_j}\le t^\ast\}|/k$, the fraction of the chain that had occurred at detection. Lower is earlier. We report chain recall, mean DPR over detected chains, and recall@50\,\%, the share of chains detected before half of their steps occurred.

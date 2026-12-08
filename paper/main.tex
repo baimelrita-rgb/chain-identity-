@@ -1,0 +1,41 @@
+\documentclass[preprint,12pt,authoryear]{elsarticle}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\prelim}[1]{\textcolor{blue}{#1}}   % preliminary (seed 0) numbers, replaced after seeds 1-4
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+
+\journal{Computers \& Security}
+
+\begin{document}
+\begin{frontmatter}
+\title{Below the Threshold: Path-Structured Evidence Accumulation for Detecting Quiet, Multi-Day Identity Attack Chains}
+
+\author{\todo{authors}}
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\begin{keyword}
+lateral movement \sep sequential hypothesis testing \sep e-values \sep temporal graphs \sep alert triage \sep early detection
+\end{keyword}
+\end{frontmatter}
+
+\input{sections/introduction}
+\input{sections/related}
+\input{sections/problem}
+\input{sections/method}
+\input{sections/benchmark}
+\input{sections/experiments}
+\input{sections/discussion}
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{refs}
+\end{document}

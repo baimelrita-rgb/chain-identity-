@@ -1,0 +1,19 @@
+\section{Discussion and limitations}\label{sec:discussion}
+
+\paragraph{Synthetic chains} Our chains are injected, not observed. We mitigate this in four ways:
+\begin{itemize}
+  \item the replay principle;
+  \item realism tests, reported per event kind including their residual artefacts;
+  \item a label-free variant that cannot learn the generator;
+  \item a validation on the real LANL red team.
+\end{itemize}
+Real quiet campaigns, which would be the decisive test, are scarce in public data. \todo{OpTC if added.}
+
+\paragraph{Split order} The test period precedes the train period so that real red-team activity falls into test. All detectors are causal, but the learned evidence model sees attack templates of a later period. The held-out templates and the label-free variant bound the effect.
+
+\paragraph{Adaptive adversaries} An adversary who knows Path-GLR can break paths, for example by changing credentials and hosts so that consecutive steps share no entity, or by waiting longer than the horizon $H$. The first costs the attacker operational continuity. The second slows the campaign down to weeks. Both trade attack speed for stealth, and DPR quantifies how much speed the defender recovers. Hiding in noisy entities is countered by self-normalization only in part, because the noise remains, and by the learned triage (Table~\ref{tab:triage}).
+
+\paragraph{Branching prior} Charging extensions by the number of events a node received penalizes low-and-slow chains through busy servers. A time-based prior, which charges by elapsed time rather than by traffic, is a natural extension.
+
+\section{Conclusion}\label{sec:conclusion}
+\todo{write last}

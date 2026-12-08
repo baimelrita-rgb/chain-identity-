@@ -1,0 +1,78 @@
+\section{Experiments}\label{sec:exp}
+
+\todo{All numbers in blue are seed 0. Replace with mean $\pm$ 95\% CI over seeds 0--4 (runs/pathglr\_seed*\_main.json).}
+
+\subsection{Setup}
+\paragraph{Methods}
+\begin{itemize}
+  \item \emph{Point detectors}: the raw learned evidence $\lambda$, and the self-normalized $\lambda'$.
+  \item \emph{Per-account CUSUM} on $\lambda'$: accumulation without path structure.
+  \item \emph{Euler} \citep{king2023euler}: GCN per hourly snapshot plus GRU, temporal link prediction.
+  \item \emph{TGN} \citep{rossi2020tgn}: memory, temporal attention and link prediction, with events merged per 10-minute host pair.
+  \item \emph{Path-GLR}: $L=8$, $\beta=\log 3$, $H=22$ days.
+\end{itemize}
+Euler and TGN are our reimplementations. Their implementations reach AUC \prelim{0.90} and \prelim{0.94} on the real LANL red-team authentications (the published setting), which confirms that they work.
+
+\paragraph{Go/no-go pilot} Simple per-entity accumulation (decayed sums of point scores per account, source or destination) added no recall over the point detector under the isolated, attributable protocol: \prelim{0.3/9.5/36\,\%} at $B=10/100/1000$. An oracle that knows each chain's path and sums its surprisal over an i.i.d.\ null shows \prelim{18--36\,\%} headroom. Accumulation helps only if it is restricted to the right paths and calibrated per entity, and Path-GLR is designed to do exactly that.
+
+\subsection{Main results}\label{sec:exp-main}
+\begin{table}[t]\centering\small
+\caption{Test chain recall (\%) at equal false alarms ($B$ benign alerting user-days per test day), DPR and recall@50\% at $B=100$. \prelim{Seed 0.}}\label{tab:main}
+\begin{tabular}{lccccc}\toprule
+Method & $B=10$ & $B=100$ & $B=1000$ & DPR@100 & R@50\%@100 \\\midrule
+Euler & 0.2 & 1.6 & 8.2 & 0.52 & -- \\
+TGN & 0.1 & 0.5 & 9.9 & 0.39 & -- \\
+Point ($\lambda$) & 1.6 & 22.2 & 54.8 & 0.65 & 8.0 \\
+Point ($\lambda'$) & 3.1 & 25.5 & 54.4 & 0.61 & 10.7 \\
+Per-account CUSUM & 0.05 & 1.5 & 34.1 & -- & -- \\
+\textbf{Path-GLR} & \textbf{33.8} & \textbf{42.8} & 53.9 & 0.60 & \textbf{18.2} \\
+\bottomrule\end{tabular}
+\end{table}
+
+Table~\ref{tab:main} shows the main comparison.
+\begin{itemize}
+  \item \emph{At the budgets an analyst can sustain, path accumulation dominates.} At $B=10$, Path-GLR detects ten times as many chains as the best point detector, and at $B=100$ it detects 1.7 times as many, while detecting earlier (recall@50\% 18.2 vs.\ 10.7). At $B=1000$ the point detector catches up: at that budget even single links cross the threshold.
+  \item \emph{Per-account accumulation fails.} Accounts accumulate benign evidence quickly, and the CUSUM thresholds then rise above any chain.
+  \item \emph{Edge-level temporal graph models are nearly blind to quiet chains.} They excel on the loud red team but rate familiar edges as likely, and most chain links are familiar.
+\end{itemize}
+With deployable thresholds the picture is unchanged: Path-GLR \prelim{36.4/46.0/51.0} vs.\ point \prelim{6.1/22.2/54.4}.
+
+\subsection{Ablations}\label{sec:exp-ablation}
+\todo{table from runs/pathglr\_seed*\_ablations: no self-normalization (1.5/10/46), $\beta=0$, $\beta=2$, branching penalty $\alpha$, $L=4$; current numbers are v1, rerun on v3.}
+\begin{itemize}
+  \item \emph{Without self-normalization} recall collapses (\prelim{1.5\%} at $B=10$ in v1).
+  \item \emph{$L=4$} is close to $L=8$ at $B\ge100$ and worse at $B=10$ (\prelim{21.7} vs.\ \prelim{33.8}).
+  \item \emph{A count-based branching penalty} ($\alpha>0$) hurts low-and-slow chains, because busy nodes receive many benign events between two chain steps.
+  \item \emph{Authentication only}: Path-GLR \prelim{19.9/32.5/42.3} vs.\ point \prelim{1.3/15.2/40.1}. The advantage does not depend on the process stream.
+  \item \emph{Label-free evidence}: \todo{runs/pathglr\_seed0\_pcal}.
+\end{itemize}
+
+\subsection{When does path accumulation help?}\label{sec:exp-breakdown}
+\todo{E4 table from docs/RESULTS\_BREAKDOWN.md: held-out templates, length, gap, familiarity, identity switch, \#process links; mean over seeds.}
+
+\subsection{Post-alert triage}\label{sec:exp-triage}
+\begin{table}[t]\centering\small
+\caption{Two-stage detection at equal false alarms. Stage 1 runs at $K\cdot B$ alerts per day, and stage 2 passes $B$ per day. Noisy chains touch an account or host that alerted in the 28 days before the chain started. \prelim{Seed 0.}}\label{tab:triage}
+\begin{tabular}{llcccc}\toprule
+$B$ & Stage 2 ($K=10$) & All & Noisy & Quiet & Decoy \\\midrule
+10 & none ($K=1$, Path-GLR) & 33.8 & 32.9 & 33.8 & 12.1 \\
+10 & none (first crossing) & 32.8 & 33.9 & 32.7 & 12.2 \\
+10 & rule: novelty first & 31.8 & 16.4 & 33.4 & 12.2 \\
+10 & learned triage & \textbf{42.9} & \textbf{46.7} & 42.5 & 17.0 \\
+100 & none ($K=1$) & 43.3 & 49.7 & 42.6 & 17.1 \\
+100 & rule: novelty first & 34.9 & 27.9 & 42.9 & 14.9 \\
+100 & learned triage & \textbf{58.0} & \textbf{62.3} & 53.1 & 26.3 \\
+\bottomrule\end{tabular}
+\end{table}
+
+Benign stage-1 alerts are dominated by recurrence: \prelim{61\%} come from accounts that alerted in the previous four weeks, and \prelim{95\%} reach a destination that already alerted, against \prelim{16\%} and \prelim{1\%} of chain alerts. Table~\ref{tab:triage} shows the consequences.
+\begin{itemize}
+  \item A \emph{rule} that ranks new entities first does not help, and it halves recall on chains that pass through noisy entities. An attacker could exploit exactly that weakness.
+  \item The \emph{learned triage} raises recall at the same analyst budget from \prelim{33.8} to \prelim{42.9\%} ($B=10$) and from \prelim{43.3} to \prelim{58.0\%} ($B=100$), and it does so for noisy chains as much as for quiet ones.
+\end{itemize}
+Deployable stage-2 thresholds drift (4 validation days), so calibration over a rolling window is needed in practice.
+
+\paragraph{Why not an LLM?} LANL entities are anonymized identifiers (U123, C456, P789), so a language model would have no semantic content to reason over. Its testable equivalent here is the structured triage above. Language models are promising for explaining a detected path to an analyst, which we leave to future work.
+
+\subsection{Validation on real attacks}\label{sec:exp-redteam}
+\todo{LANL red team: user-day recall per budget for Path-GLR vs.\ point (runs/pathglr\_seed0\_main.json, redteam.*); optionally DARPA OpTC.}
