@@ -178,6 +178,7 @@ def main():
     res["redteam_sanity"] = redteam_sanity(c, pair, hosts, BUCKET)
     log("red-team sanity check", res["redteam_sanity"])
     evaluate(c, pair, BUCKET, ch, links, hosts, res)
+    res.pop("_per_chain").to_parquet(f"runs/tgn_seed{args.seed}_chains.parquet")
     Path(f"runs/tgn_seed{args.seed}.json").write_text(json.dumps(res, indent=1))
 
 

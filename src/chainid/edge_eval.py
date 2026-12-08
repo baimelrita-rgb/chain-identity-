@@ -67,12 +67,14 @@ def evaluate(c, pair: pd.DataFrame, bucket_s: int, ch: pd.DataFrame, links: pd.D
     link_times = links.sort_values("t").groupby("chain_id").t.apply(list).to_dict()
     meta = links.groupby("chain_id")[["split", "is_decoy"]].first()
     tm = umax[(dlev >= ta) & (dlev <= tb)]
+    per_chain = pd.DataFrame(index=meta.index)
     res["chains_with_remote_auth_link"] = round(float(meta.index.isin(ch.chain_id).mean()), 4)
     for key, h in hs.items():
         fa = rec[rec.s >= h].groupby(["u", "d"]).t.min()
         prior = fa.reindex(pd.MultiIndex.from_arrays([ch.user.astype(str), ch.d])).to_numpy()
         hit = (ch.score >= h) & ~(prior <= ch.t.to_numpy())
         first = ch[hit].groupby("chain_id").t.min()
+        per_chain[f"t_detect@{key}"] = first.reindex(per_chain.index)
         res[f"h@{key}"] = round(h, 3)
         res[f"fp_test@{key}"] = round(float((tm >= h).sum() / (tb - ta + 1)), 1)
         for (sp, dec), g in meta.groupby(["split", "is_decoy"]):
@@ -83,4 +85,5 @@ def evaluate(c, pair: pd.DataFrame, bucket_s: int, ch: pd.DataFrame, links: pd.D
             res[f"{tag}.recall@{key}"] = round(sm["chain_recall"], 4)
             res[f"{tag}.dpr@{key}"] = round(sm["mean_dpr_detected"], 4)
         log(f"budget {key}: h={h:.3f} test recall {res[f'test.recall@{key}']:.3f} fp/day {res[f'fp_test@{key}']}")
+    res["_per_chain"] = per_chain.rename_axis("chain_id").reset_index()
     return res

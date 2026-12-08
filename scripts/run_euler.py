@@ -176,6 +176,7 @@ def main():
     res["redteam_sanity"] = redteam_sanity(c, pair, hosts, HOUR)
     log("red-team sanity check", res["redteam_sanity"])
     evaluate(c, pair, HOUR, ch.drop(columns="score").rename(columns={"score_euler": "score"}), links, hosts, res)
+    res.pop("_per_chain").to_parquet(f"runs/euler_seed{args.seed}_chains.parquet")
     Path(f"runs/euler_seed{args.seed}.json").write_text(json.dumps(res, indent=1))
 
 

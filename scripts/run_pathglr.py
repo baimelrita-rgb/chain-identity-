@@ -178,12 +178,14 @@ def evaluate(cfg, cache, vocab, cev, links, n_chains):
     W = e2.out_W[:len(cev)]
     tm = e1.umax[:, ta:tb + 1]
     out = {"config": cfg["name"], **{k: v for k, v in cfg.items() if k != "name"}}
+    per_chain = pd.DataFrame(index=links.chain_id.unique())
     link_times = links.sort_values("t").groupby("chain_id").t.apply(list).to_dict()
     meta = links.groupby("chain_id")[["split", "is_decoy"]].first()
     for j, (B, h) in enumerate(zip(BUDGETS + [f"{x}eq" for x in BUDGETS], hs + hs_eq)):
         fa = e2.first_alert[cev.u.to_numpy(), cev.day.to_numpy(), j]
         hit = (W >= h) & (fa > cev.t.to_numpy())
         first = cev[hit].groupby("chain_id").t.min()
+        per_chain[f"t_detect@{B}"] = first.reindex(per_chain.index)
         out[f"h@{B}"] = round(h, 3)
         out[f"fp_test@{B}"] = round(float(np.sum(tm >= h) / (tb - ta + 1)), 1)
         for (sp, dec), g in meta.groupby(["split", "is_decoy"]):
@@ -194,6 +196,7 @@ def evaluate(cfg, cache, vocab, cev, links, n_chains):
             out[f"{tag}.recall@{B}"] = round(sm["chain_recall"], 4)
             out[f"{tag}.dpr@{B}"] = round(sm["mean_dpr_detected"], 4)
             out[f"{tag}.recall50@{B}"] = round(sm["recall@50%"], 4)
+    out["_per_chain"] = per_chain.assign(config=cfg["name"])
     return out
 
 
@@ -241,12 +244,14 @@ def main():
         log(f"{cfg['name']:24s} test recall@10/100/1000: "
             + " / ".join(f"{r[f'test.recall@{B}']:.3f}" for B in BUDGETS)
             + f"   val@100: {r['val.recall@100']:.3f}")
+    tag = f"_{args.tag}" if args.tag else ""
+    pd.concat([r.pop("_per_chain") for r in rows]).rename_axis("chain_id").reset_index().to_parquet(
+        f"runs/pathglr_seed{args.seed}{tag}_chains.parquet")
     df = pd.DataFrame(rows)
     paths = df[df["mode"] == PATH]
     best = (paths.sort_values(["val.recall@100", "val.recall@10"], ascending=False).iloc[0]["config"]
             if len(paths) else None)
     res = {"seed": args.seed, "evidence": diag, "selected_on_val": best, "rows": rows}
-    tag = f"_{args.tag}" if args.tag else ""
     Path(f"runs/pathglr_seed{args.seed}{tag}.json").write_text(json.dumps(res, indent=1, default=float))
     df.to_csv(f"runs/pathglr_seed{args.seed}{tag}.csv", index=False)
     cols = ["config"] + [f"test.recall@{B}" for B in BUDGETS] + ["test.dpr@100", "test_decoy.recall@100",
