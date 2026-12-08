@@ -56,3 +56,17 @@ Remaining caveat: this is a stratification of generated chains, not an adaptive 
 | Path-GLR auth+proc | 33.8 / 42.8 / 53.9 | 36.4 / 46.0 / 51.0 |
 Path-GLR's advantage over point detection holds without proc (x15 at 10/day, x2 at 100/day). Proc adds
 recall at every budget.
+
+## Label-free evidence (seed 0; no attack labels; e-value calibrators of benign p-values)
+| evidence | method | equal FA @10 / 100 / 1000 | red-team user-days @10 / 100 / 1000 |
+|---|---|---|---|
+| sum-score p-value | point(raw) | 0.3 / 10.5 / 34.4 | 2.2 / 47.5 / 91.7 |
+| sum-score p-value | point(lam') | 0.5 / 10.2 / 36.3 | 0 / 17.1 / 60.8 |
+| sum-score p-value | Path-GLR L=8 | 3.3 / 8.5 / 39.4 | 0 / 1.7 / 44.2 |
+| sum-score p-value | Path-GLR L=4 | 4.3 / 23.0 / 45.3 | 0.6 / 8.8 / 61.3 |
+| per-component e-value mean | point(raw) | 0.7 / 3.3 / 50.2 | 9.4 / 37.6 / 87.9 |
+| per-component e-value mean | point(lam') | 0.4 / 4.5 / 36.1 | 0 / 12.2 / 51.9 |
+| per-component e-value mean | **Path-GLR L=8** | **4.8 / 22.4 / 46.1** | 0.6 / 5.0 / 55.8 |
+| learned (reference) | Path-GLR L=8 | 33.8 / 42.8 / 53.9 | |
+Path accumulation keeps a large relative gain without labels (x7-14 at 10/day, x2-5 at 100/day), but the absolute
+level comes largely from the learned evidence. Label-free point detectors catch the loud red team best.
