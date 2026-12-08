@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from chainid.evidence import FEATURES, EvidenceModel
+from chainid.evidence import FEATURES, EvidenceModel, PValueEvidence
 from chainid.metrics import ChainResult, summarize
 from chainid.pathglr import PATH, POINT, USER_CUSUM, Engine
 
@@ -40,6 +40,7 @@ BUDGETS = [10, 100, 1000]
 DAYS = range(1, 59)
 SCORES = {"auth": "scores", "proc": "proc_scores"}
 KINDS = list(SCORES)                  # streams that feed the engine (--kinds auth for the auth-only ablation)
+EVIDENCE = ["learned"]                # "learned" (supervised LLR) or "pcal" (label-free p-value e-calibrator)
 
 
 def log(*a):
@@ -57,6 +58,8 @@ def files(kind, a, b):
 
 
 def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[EvidenceModel, dict]:
+    if EVIDENCE[0] == "pcal":
+        return pcal_evidence(links, seed, n_neg)
     em, diag, c = EvidenceModel(seed), {}, con()
     (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
     for kind in KINDS:
@@ -79,6 +82,26 @@ def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[Evidence
                       "val_chain_mean_llr": round(float(lp.mean()), 3),
                       "val_auc": round(float(roc_auc_score(np.r_[np.zeros(len(ln)), np.ones(len(lp))],
                                                            np.r_[ln, lp])), 4)}
+        log(f"evidence[{kind}]", diag[kind])
+    return em, diag
+
+
+def pcal_evidence(links: pd.DataFrame, seed: int, n_ref: int):
+    """Label-free evidence: benign reference = point-detector scores of a sample of train-day events."""
+    from sklearn.metrics import roc_auc_score
+    em, diag, c = PValueEvidence(0.5), {}, con()
+    (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
+    for kind in KINDS:
+        ref = c.execute(f"select score from read_parquet({files(kind, ta, tb)}) "
+                        f"using sample {n_ref} rows (reservoir, {seed})").fetchnumpy()["score"]
+        em.fit_benign(kind, ref)
+        vneg = c.execute(f"select score from read_parquet({files(kind, va, vb)}) "
+                         f"using sample 200000 rows (reservoir, {seed})").df()
+        vpos = links[(links.split == "val") & (links.kind == kind) & links.score.notna()]
+        ln, lp = em.llr(kind, vneg), em.llr(kind, vpos)
+        diag[kind] = {"evidence": "pcal kappa=0.5", "val_E0_exp_lam": round(float(np.exp(ln).mean()), 3),
+                      "val_benign_mean_llr": round(float(ln.mean()), 3), "val_chain_mean_llr": round(float(lp.mean()), 3),
+                      "val_auc": round(float(roc_auc_score(np.r_[np.zeros(len(ln)), np.ones(len(lp))], np.r_[ln, lp])), 4)}
         log(f"evidence[{kind}]", diag[kind])
     return em, diag
 
@@ -127,9 +150,9 @@ def build_cache(cache: Path, vocab: Vocab, em: EvidenceModel, cev: pd.DataFrame,
     c = con()
     for d in DAYS:
         f = cache / f"day={d:02d}.npz"
-        au = c.execute(f"select time, src_user, src_host, dst_host, dst_user, {', '.join(FEATURES['auth'])} "
+        au = c.execute(f"select time, src_user, src_host, dst_host, dst_user, {', '.join(FEATURES['auth'])}, score "
                        f"from '{LANL}/scores/day={d:02d}.parquet'").df()
-        pr = c.execute(f"select time, \"user\", host, {', '.join(FEATURES['proc'])} "
+        pr = c.execute(f"select time, \"user\", host, {', '.join(FEATURES['proc'])}, score "
                        f"from '{LANL}/proc_scores/day={d:02d}.parquet'" + ("" if "proc" in KINDS else " limit 0")).df()
         ch = cev[cev.day == d]
         u_au, u_pr = vocab.u(au.src_user), vocab.u(pr.user)
@@ -160,6 +183,14 @@ def run_pass(cache, cfg, hs, n_nodes, n_users, n_chains, n_ev):
         z = np.load(cache / f"day={d:02d}.npz")
         e.feed(z["t"], z["u"], z["a"], z["b"], z["du"], z["lam"], z["chain"], z["pos"])
     return e
+
+
+def redteam_userdays(vocab) -> pd.DataFrame:
+    """Real LANL red-team activity per (user, day): first red-team event time (validation on real attacks)."""
+    rt = con().execute(f"""select "user", (time - 1) // 86400 + 1 d, min(time) t0, count(*) n
+        from '{LANL}/redteam/*.parquet' group by all""").df()
+    rt["u"] = vocab.u(rt.user)
+    return rt[rt.u >= 0].reset_index(drop=True)
 
 
 def evaluate(cfg, cache, vocab, cev, links, n_chains):
@@ -197,6 +228,17 @@ def evaluate(cfg, cache, vocab, cev, links, n_chains):
             out[f"{tag}.dpr@{B}"] = round(sm["mean_dpr_detected"], 4)
             out[f"{tag}.recall50@{B}"] = round(sm["recall@50%"], 4)
     out["_per_chain"] = per_chain.assign(config=cfg["name"])
+    # validation on the real LANL red team: share of red-team user-days that alert (any time that day / at or
+    # after the day's first red-team event) and share of red-team users ever alerting on a red-team day
+    rt = redteam_userdays(vocab)
+    for j, B in enumerate(BUDGETS + [f"{x}eq" for x in BUDGETS]):
+        fa = e2.first_alert[rt.u.to_numpy(), rt.d.to_numpy(), j]
+        day_hit = fa < np.iinfo(np.int32).max
+        after = day_hit & (fa >= rt.t0.to_numpy())
+        out[f"redteam.userday_recall@{B}"] = round(float(day_hit.mean()), 4)
+        out[f"redteam.userday_recall_after_start@{B}"] = round(float(after.mean()), 4)
+        out[f"redteam.user_recall@{B}"] = round(float(pd.Series(day_hit).groupby(rt.user).any().mean()), 4)
+    out["redteam.n_userdays"] = len(rt)
     return out
 
 
@@ -208,10 +250,12 @@ def main():
     ap.add_argument("--only", default="", help="comma-separated substrings of config names to run")
     ap.add_argument("--tag", default="", help="suffix of the output files")
     ap.add_argument("--kinds", default="auth,proc", help="streams fed to the engine, e.g. 'auth'")
+    ap.add_argument("--evidence", default="learned", choices=["learned", "pcal"])
     args = ap.parse_args()
     bench = Path(f"data/benchmark/seed={args.seed}")
     KINDS[:] = args.kinds.split(",")
-    sfx = "" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)
+    EVIDENCE[0] = args.evidence
+    sfx = ("" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)) + ("_pcal" if args.evidence == "pcal" else "")
     cache = Path(f"data/pathglr/seed={args.seed}{sfx}")
     links = pd.read_parquet(bench / "links.parquet")
     em, diag = train_evidence(links, args.seed, args.n_neg)

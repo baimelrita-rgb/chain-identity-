@@ -57,3 +57,27 @@ class EvidenceModel:
             return np.zeros(0)
         return (self.models[kind].decision_function(self._X(kind, df)) - self.offset[kind]
                 - self.norm.get(kind, 0.0))
+
+
+class PValueEvidence:
+    """Label-free evidence: an e-value calibrator applied to the point detector's benign p-value.
+
+    p = (1 + #{benign reference scores >= s}) / (n + 1) is (conservatively) uniform under benign behaviour, and
+    for kappa in (0, 1) the calibrator e = kappa * p^(kappa - 1) satisfies E_0[e] <= 1 (Vovk & Wang, 2021).
+    So lam = log(kappa) + (kappa - 1) * log(p) is a valid log e-value: it needs no attack labels and keeps
+    the Ville bound behind the path-GLR threshold. Uses only the detector's ``score`` column.
+    """
+
+    def __init__(self, kappa: float = 0.5):
+        self.kappa, self.ref = kappa, {}
+
+    def fit_benign(self, kind: str, scores) -> "PValueEvidence":
+        self.ref[kind] = np.sort(np.asarray(scores, dtype=np.float64))
+        return self
+
+    def llr(self, kind: str, df: pd.DataFrame) -> np.ndarray:
+        ref = self.ref[kind]
+        s = df["score"].to_numpy(dtype=np.float64)
+        ge = len(ref) - np.searchsorted(ref, s, side="left")
+        p = (1.0 + ge) / (len(ref) + 1.0)
+        return np.log(self.kappa) + (self.kappa - 1.0) * np.log(p)
