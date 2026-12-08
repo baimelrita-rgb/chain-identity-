@@ -57,6 +57,7 @@ class Context:
     start_times: np.ndarray           # real event times in the donor window (chain start sampling)
     user_times: dict                  # user -> sorted real LogOn times in the donor window (timing replay)
     host_times: dict                  # kind -> {host: sorted real event times} (proc: U* starts; flow: src)
+    user_proc_times: dict = None      # user -> sorted real process-start times (proc timing replay)
 
     @classmethod
     def build(cls, lanl: Path, hist_days: tuple[int, int], donor_days: tuple[int, int],
@@ -120,13 +121,14 @@ class Context:
         user_times = grouped_times(f"read_parquet({auth_d})", "src_user", "src_user like 'U%' and orientation = 'LogOn'")
         host_times = {"proc": grouped_times(_src(lanl / "proc", *donor_days), "host", "action = 'Start' and user like 'U%'"),
                       "flow": grouped_times(_src(lanl / "flows", *donor_days), "src_host", "true")}
+        user_proc_times = grouped_times(_src(lanl / "proc", *donor_days), '"user"', "action = 'Start' and user like 'U%'")
         by_host = {"proc": donors["proc"].groupby("host").indices,
                    "flow": donors["flow"].groupby("src_host").indices}
         return cls(users=users.u.to_numpy(), user_weight=np.sqrt(users.n.to_numpy(float)),
                    primary_host=dict(zip(prim.u, prim.s)), familiar=familiar,
                    host_users=dict(zip(hu.h, hu.us)), host_pop=(pop.h.to_numpy(), pop.n.to_numpy(float)),
                    profiles=profiles, global_profile=glob / glob.sum(), donors=donors,
-                   sd_pairs=sd_pairs, user_donors=user_donors, by_host=by_host, user_times=user_times, host_times=host_times, start_times=donors["auth_remote"].time.to_numpy())
+                   sd_pairs=sd_pairs, user_donors=user_donors, by_host=by_host, user_times=user_times, host_times=host_times, user_proc_times=user_proc_times, start_times=donors["auth_remote"].time.to_numpy())
 
 
 def _src(d: Path, a: int, b: int) -> str:
@@ -168,14 +170,17 @@ def replay_time(ctx: Context, user: str, target: int, rng: np.random.Generator, 
 
 def _proc_time(ctx: Context, user: str, host: str, target: int, rng: np.random.Generator, window_h: int,
                near_s: int = 3600) -> int:
-    """Process start inside the account's real activity, preferring moments when the host is active too.
+    """Process start at the time of one of the account's own real process starts (any host).
 
-    Replaying the host's process times alone (v1) put injected starts where the account was idle (realism
-    discriminator AUC 0.67 on account activity +-1 h). Candidates are the user's real LogOn times within
-    +-window_h (widened up to 7x); among them, those with a real process start on ``host`` within +-1 h are
-    preferred.
+    v1 replayed the host's process times and v2 the account's LogOn times; both put injected starts outside
+    the account's process bursts (realism AUC on account activity +-1 h: 0.67-0.68) and at hours atypical for
+    the account (inflated s_time). Candidates are the account's real process-start times within +-window_h
+    (widened up to 7x), preferring moments when ``host`` also has a real process start within +-1 h; the
+    account's LogOn times are the fallback.
     """
-    ut = ctx.user_times.get(user)
+    ut = (ctx.user_proc_times or {}).get(user)
+    if ut is None or not len(ut):
+        ut = ctx.user_times.get(user)
     ht = ctx.host_times["proc"].get(host)
     if ut is not None:
         for w in (window_h, 3 * window_h, 7 * window_h):

@@ -52,6 +52,15 @@ def main():
     real = c.execute(f"""select time, "user", host, process, score, {', '.join(SIG)}, 1 as self from (
         select x.*, cnt.n, row_number() over (partition by x.host order by hash(x.eid, {args.seed})) rk
         from read_parquet({days('proc_scores', ta, tb)}) x join cnt using (host)) where rk <= {args.k} * n""").df()
+    # second reference: real process starts of the SAME accounts (any host). The host-stratified reference
+    # mixes in the host's regular, typically very active users, so account-activity features also reflect
+    # *who* is chosen as the chain user, not only *when* the injected event is placed.
+    cnt_u = inj.groupby("user").size().rename("n").reset_index()
+    c.register("cnt_u", cnt_u)
+    real_u = c.execute(f"""select time, "user", host, process, score, {', '.join(SIG)}, 1 as self from (
+        select x.*, cnt_u.n, row_number() over (partition by x."user" order by hash(x.eid, {args.seed})) rk
+        from read_parquet({days('proc_scores', ta, tb)}) x join cnt_u using ("user")) where rk <= {args.k} * n""").df()
+    real = pd.concat([real.assign(ref="host"), real_u.assign(ref="user")], ignore_index=True)
     # context features from the clean streams (the real event itself is subtracted via `self`)
     keys = pd.concat([inj[["user", "host"]], real[["user", "host"]]])
     c.register("ku", keys[["user"]].drop_duplicates())
@@ -79,7 +88,10 @@ def main():
         df["wday"] = ((df.time - 1) // 86400) % 7
         return df
 
-    ri, rr = feats(inj), feats(real)
+    ri, rr_all = feats(inj), feats(real)
+    rr, ru = rr_all[rr_all.ref == "host"].copy(), rr_all[rr_all.ref == "user"].copy()
+    users_ok = set(ru.user)
+    riu = ri[ri.user.isin(users_ok)]
     res = {"n_injected": len(ri), "n_real": len(rr)}
     res["artifact_auc"] = discriminator_auc(rr, ri, ART, seed=args.seed)
     res["artifact_auc_per_feature"] = {f: discriminator_auc(rr, ri, [f], seed=args.seed) for f in ART}
@@ -94,6 +106,11 @@ def main():
             parts.append(pool.iloc[rng.integers(0, len(pool), len(g))])
     rm = pd.concat(parts)
     res["artifact_auc_score_matched"] = discriminator_auc(rm, ri, ART, seed=args.seed)
+    res["user_stratified"] = {"n_injected": len(riu), "n_real": len(ru),
+                              "artifact_auc": discriminator_auc(ru, riu, ART, seed=args.seed),
+                              "per_feature": {f: discriminator_auc(ru, riu, [f], seed=args.seed) for f in ART},
+                              "means_injected": riu[ART].mean().round(3).to_dict(),
+                              "means_real": ru[ART].mean().round(3).to_dict()}
     res["signal_auc"] = discriminator_auc(rr, ri, SIG, seed=args.seed)
     res["artifact_plus_signal_auc"] = discriminator_auc(rr, ri, ART + SIG, seed=args.seed)
     res["ks_score_matched"] = ks_tests(rm, ri, ART)
