@@ -13,6 +13,8 @@ Real quiet campaigns, which would be the decisive test, are scarce in public dat
 
 \paragraph{Adaptive adversaries} An adversary who knows Path-GLR can break paths, for example by changing credentials and hosts so that consecutive steps share no entity, or by waiting longer than the horizon $H$. The first costs the attacker operational continuity. The second slows the campaign down to weeks. Both trade attack speed for stealth, and DPR quantifies how much speed the defender recovers. Hiding in noisy entities is countered by self-normalization only in part, because the noise remains, and by the learned triage (Table~\ref{tab:triage}).
 
+\paragraph{Self-normalization silences persistent attackers} The mechanism that makes accumulation viable on benign traffic also discounts an attacker who keeps producing anomalous events from the same hosts (Section~\ref{sec:exp-redteam}). We do not hide this trade-off. Quiet and loud attacks require different detectors, and the union with a raw point detector at half the budget covers both. A principled alternative is to freeze an entity's baseline when its evidence jumps (change-aware normalization), which we leave to future work.
+
 \paragraph{Branching prior} Charging extensions by the number of events a node received penalizes low-and-slow chains through busy servers. A time-based prior, which charges by elapsed time rather than by traffic, is a natural extension.
 
 \section{Conclusion}\label{sec:conclusion}
