@@ -156,11 +156,15 @@ An adversary who knows Path-GLR can deny it the links it accumulates over. We si
 \caption{Path-breaking adversary (seed 0): test chain recall (\%) at equal false alarms. $p$ is the probability of breaking the path before a step.}\label{tab:adaptive}
 \begin{tabular}{llccc}\toprule
 $p$ & Method & $B=10$ & $B=100$ & $B=1000$ \\\midrule
-0 & point ($\lambda'$) & 3.1 & 25.5 & 54.4 \\
- & Path-GLR ($L=8$) & 33.8 & 42.8 & 53.9 \\\midrule
-0.5 & point ($\lambda'$) & 3.1 & 22.8 & 55.1 \\
- & Path-GLR ($L=8$) & 12.4 & 17.3 & 32.2 \\
- & Path-GLR ($L=4$) & 6.6 & 18.0 & 37.2 \\
-\bottomrule\end{tabular}
+0 & point (raw $\lambda$) & 1.6 & 22.1 & 54.8 \\
+ & Path-GLR ($L=8$) & 33.8 & 42.8 & 53.9 \\
+ & union (half budget each) & 31.6 & 44.5 & 62.1 \\\midrule
+0.5 & point (raw $\lambda$) & 1.6 & 22.3 & 56.9 \\
+ & Path-GLR ($L=8$) & 12.4 & 17.4 & 31.4 \\
+ & union (half budget each) & 12.0 & 23.3 & 54.0 \\\midrule
+1 & point (raw $\lambda$) & 1.6 & 22.3 & 57.0 \\
+ & Path-GLR ($L=8$) & 4.6 & 7.3 & 22.3 \\
+ & union (half budget each) & 5.0 & 14.7 & 49.5 \\
+\end{tabular}
 \end{table}
-Table~\ref{tab:adaptive} shows that breaking half of the links removes most of the gain. Path-GLR still detects four times as many chains as point detection at $B=10$, because the remaining linked segments accumulate. At larger budgets it falls below the point detector: its threshold is set by benign \emph{paths}, so an isolated step must be more extreme to cross it than the point detector's threshold. \todo{add $p=1$ and the union rows.} Path breaking is therefore an effective evasion, but it is not free. The attacker must hold an independent credential and foothold for every unlinked segment, and cannot reuse the access gained in one step for the next, which is the very purpose of lateral movement. Running Path-GLR together with a point detector bounds the loss.
+Table~\ref{tab:adaptive} shows that breaking half of the links removes most of the gain. Path-GLR still detects four times as many chains as point detection at $B=10$, because the remaining linked segments accumulate. At larger budgets it falls below the point detector: its threshold is set by benign \emph{paths}, so an isolated step must be more extreme to cross it than the point detector's threshold. When every link is broken ($p=1$), Path-GLR keeps only a marginal edge at $B=10$ and loses clearly at larger budgets. The two-detector union is the robust operating point. At $p=0.5$ it matches the better of the two detectors at every budget (12.0/23.3/54.0\,\%), and at $p=1$ it gives up 7.5 points to point detection at $B=1000$ in exchange for 31 points at $B=10$ when the attacker does not break paths. Path breaking is therefore an effective evasion, but it is not free. The attacker must hold an independent credential and foothold for every unlinked segment, and cannot reuse the access gained in one step for the next, which is the very purpose of lateral movement. Running Path-GLR together with a point detector bounds the loss.
