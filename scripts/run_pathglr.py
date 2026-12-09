@@ -40,6 +40,7 @@ BUDGETS = [10, 100, 1000]
 DAYS = range(1, 59)
 SCORES = {"auth": "scores", "proc": "proc_scores"}
 KINDS = list(SCORES)                  # streams that feed the engine (--kinds auth for the auth-only ablation)
+BREAK = [0.0]                         # adaptive adversary: probability of breaking the path before a step
 EVIDENCE = ["learned"]                # "learned" (supervised LLR) or "pcal" (label-free p-value e-calibrator)
 
 
@@ -144,7 +145,38 @@ def chain_events(links, vocab, em):
     ev["du"] = np.where((ev.kind == "auth") & (du != ev.u), du, -1)
     ev["day"] = (ev.t - 1) // 86400 + 1
     ev["pos"] = np.arange(len(ev))
+    if BREAK[0] > 0:
+        ev = break_paths(ev, vocab, BREAK[0])
     return ev.reset_index(drop=True)
+
+
+def break_paths(ev, vocab, p, seed=7):
+    """Adaptive adversary that knows Path-GLR and breaks its paths: before each step, with probability p, the
+    attacker switches to a fresh compromised identity on fresh hosts that share no entity with the earlier
+    steps. Implemented by splitting each chain into segments and mapping the user and host nodes of every
+    segment after the first to random other real users / hosts (consistently within the segment), so the
+    segments cannot be linked. Per-event evidence is kept, so the test isolates the value of linking."""
+    rng = np.random.default_rng(seed)
+    ev = ev.sort_values(["chain_id", "t"]).copy()
+    nh = len(vocab.hosts)
+    for cid, idx in ev.groupby("chain_id").groups.items():
+        steps = ev.loc[idx]
+        new_seg = np.r_[False, rng.random(len(steps) - 1) < p].cumsum()
+        for s in np.unique(new_seg[new_seg > 0]):
+            m = idx[new_seg == s]
+            umap, hmap = {}, {}
+            def U(x):
+                if x < 0:
+                    return x
+                return umap.setdefault(x, int(rng.integers(vocab.nu)))
+            def Hh(x):
+                return hmap.setdefault(x, int(rng.integers(nh)) + vocab.nu)
+            ev.loc[m, "u"] = [U(x) for x in ev.loc[m, "u"]]
+            ev.loc[m, "du"] = [U(x) for x in ev.loc[m, "du"]]
+            ev.loc[m, "a"] = [Hh(x) for x in ev.loc[m, "a"]]
+            ev.loc[m, "b"] = [Hh(x) for x in ev.loc[m, "b"]]
+    ev = ev.sort_values("pos")
+    return ev
 
 
 def build_cache(cache: Path, vocab: Vocab, em: EvidenceModel, cev: pd.DataFrame, chain_idx: dict):
@@ -298,11 +330,13 @@ def main():
     ap.add_argument("--kinds", default="auth,proc", help="streams fed to the engine, e.g. 'auth'")
     ap.add_argument("--evidence", default="learned", choices=["learned", "pcal", "pcalc"])
     ap.add_argument("--cache", default="", help="override the day-cache directory")
+    ap.add_argument("--break-p", type=float, default=0.0, help="adaptive adversary: path-break probability")
     args = ap.parse_args()
     bench = Path(f"data/benchmark/seed={args.seed}")
     KINDS[:] = args.kinds.split(",")
     EVIDENCE[0] = args.evidence
-    sfx = ("" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)) + ("" if args.evidence == "learned" else f"_{args.evidence}")
+    BREAK[0] = args.break_p
+    sfx = ("" if set(KINDS) == set(SCORES) else "_" + "_".join(KINDS)) + ("" if args.evidence == "learned" else f"_{args.evidence}") + (f"_break{args.break_p:g}" if args.break_p else "")
     cache = Path(args.cache or f"data/pathglr/seed={args.seed}{sfx}")
     links = pd.read_parquet(bench / "links.parquet")
     em, diag = train_evidence(links, args.seed, args.n_neg)
