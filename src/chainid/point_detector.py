@@ -70,7 +70,8 @@ class RarityDetector:
         self.con.execute("set preserve_insertion_order=false")
         self.con.execute("set enable_progress_bar=false")
         self.offset = 0
-        ev0 = self.EVENTS_SQL.format(offset=0, path=self._path(1))
+        first = min(self.auth_dir.glob("day=*.parquet"))           # schema source (day 1 unless missing)
+        ev0 = self.EVENTS_SQL.format(offset=0, path=first)
         for k, (g, v) in self.KEYS.items():
             self.con.execute(f"create table if not exists h_{k}_gx as select {_cols(g + v)}, 0::bigint n "
                              f"from ({ev0}) limit 0")

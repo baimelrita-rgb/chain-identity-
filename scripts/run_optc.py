@@ -25,8 +25,10 @@ from chainid.point_detector import ProcRarityDetector, RarityDetector
 
 import os
 OPTC = Path(os.environ.get("OPTC_DIR", "data/processed/optc"))
-DAYS = range(1, 11)
-REF, VAL, TEST = (4, 5), (6, 7), (8, 10)
+FIRST = int(os.environ.get("OPTC_FIRST_DAY", "1"))    # early run without days 1-3: OPTC_FIRST_DAY=4
+DAYS = range(FIRST, 11)
+REF, VAL, TEST = ((4, 5), (6, 7), (8, 10)) if FIRST <= 3 else ((5, 5), (6, 7), (8, 10))
+TAG = "" if FIRST == 1 else f"_from{FIRST}"
 BUDGETS = [1, 3, 10]
 SCORES = {"auth": "scores", "proc": "proc_scores"}
 COLS = {"auth": "time, src_user u, src_host a, dst_host b, dst_user du, s_uh, s_sd, s_ctx, s_time, s_fan, score",
@@ -50,7 +52,7 @@ def score():
             continue
         tmp = OPTC / f"{SCORES[kind]}.tmp"
         shutil.rmtree(tmp, ignore_errors=True)
-        cls(OPTC / src, tmp).run(1, 10, log=lambda r: log(kind, r))
+        cls(OPTC / src, tmp).run(FIRST, 10, log=lambda r: log(kind, r))
         shutil.rmtree(dst, ignore_errors=True)
         tmp.rename(dst)
 
@@ -169,9 +171,9 @@ def main():
         log(ev_name, r)
     res = {"n_users": nu, "n_hosts": len(hosts), "red_userdays": rt[["u", "d", "t0", "n"]].to_dict("records"),
            "rows": rows}
-    Path("runs/optc.json").write_text(json.dumps(res, indent=1, default=float))
+    Path(f"runs/optc{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
     df = pd.DataFrame(rows)
-    df.to_csv("runs/optc.csv", index=False)
+    df.to_csv(f"runs/optc{TAG}.csv", index=False)
     pd.set_option("display.width", 250)
     cols = ["evidence", "config"] + [f"userday_recall_after_start@{B}" for B in BUDGETS] + \
            [f"userday_recall_after_start@{B}eq" for B in BUDGETS] + [f"benign_alerts_per_day@{B}" for B in BUDGETS]
