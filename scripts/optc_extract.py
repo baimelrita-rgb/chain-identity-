@@ -110,7 +110,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="data/optc/filtered")
     a = ap.parse_args()
     for d in a.days:
-        for attempt in range(20):
+        for attempt in range(1000):
             try:
                 run(d, a.out); break
             except Exception as e:  # signed URL expiry, connection reset: resume from the saved offset
