@@ -7,7 +7,7 @@
   \item a label-free variant that cannot learn the generator;
   \item a validation on the real LANL red team.
 \end{itemize}
-Real quiet campaigns, which would be the decisive test, are scarce in public data. \todo{OpTC if added.}
+Real quiet campaigns, which would be the decisive test, are scarce in public data. The OpTC campaign (Section~\ref{sec:exp-optc}) is a real multi-day intrusion with credential switches and supports our findings, but it is a single campaign with 11 red-team user-days.
 
 \paragraph{Split order} The test period precedes the train period so that real red-team activity falls into test. All detectors are causal, but the learned evidence model sees attack templates of a later period. The held-out templates and the label-free variant bound the effect.
 
