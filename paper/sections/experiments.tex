@@ -69,10 +69,29 @@ Table~\ref{tab:breakdown} breaks recall down by chain property.
 \end{itemize}
 
 \subsection{Ablations}\label{sec:exp-ablation}
+Table~\ref{tab:ablation} removes or varies one ingredient at a time (benchmark v3, mean of two seeds, equal false alarms).
+\begin{table}[t]\centering\small
+\caption{Ablations: test chain recall (\%) at equal false alarms, mean of seeds 0 and 1. $\alpha$: count-based branching cost; $\beta$: write cost per extension.}\label{tab:ablation}
+\begin{tabular}{lccc}\toprule
+Variant & $B=10$ & $B=100$ & $B=1000$ \\\midrule
+Path-GLR ($L=8$, $\alpha=0$, $\beta=\log 3$, self-normalized) & 31.9 & 41.6 & 53.3 \\\midrule
+\quad without self-normalization & 3.0 & 15.6 & 48.4 \\
+\quad without self-normalization, $\alpha=1$ & 0.2 & 1.4 & 10.2 \\
+\quad $\alpha=0.25$ & 4.8 & 12.0 & 42.9 \\
+\quad $\alpha=0.5$ & 0.3 & 7.4 & 45.7 \\
+\quad $\alpha=1$ & 0.0 & 2.4 & 52.8 \\
+\quad $\beta=0$ & 35.3 & 45.1 & 54.0 \\
+\quad $\beta=2$ & 25.8 & 35.2 & 51.1 \\
+\quad $L=4$ & 20.5 & 43.0 & 56.5 \\\midrule
+point detector ($\lambda'$, self-normalized) & 3.2 & 25.0 & 53.1 \\
+point detector (raw $\lambda$) & 1.2 & 18.2 & 53.3 \\
+\bottomrule\end{tabular}
+\end{table}
 \begin{itemize}
-  \item \emph{Self-normalization is essential.} Without it, benign path scores grow without bound and recall collapses (1.5\% at $B=10$). \todo{rerun on v3 for the final table.}
+  \item \emph{Self-normalization is essential.} Without it, recall at $B=10$ falls from 31.9\,\% to 3.0\,\%, below the self-normalized point detector, because benign paths through chronically unusual entities take the whole budget.
+  \item \emph{A count-based branching cost} ($\alpha>0$) is harmful. Busy nodes receive many benign events between two chain steps, so the cost charges quiet chains precisely where they hide. Already $\alpha=0.25$ removes most of the gain.
+  \item \emph{The write cost} $\beta$ matters little between 0 and $\log 3$, and $\beta=2$ is worse. We keep $\beta=\log 3$, which was selected on validation days.
   \item \emph{Path length}: $L=4$ is better at $B\ge 100$, and $L=8$ at $B=10$, where long chains matter most.
-  \item \emph{A count-based branching penalty} ($\alpha>0$) hurts low-and-slow chains, because busy nodes receive many benign events between two chain steps.
   \item \emph{Authentication only} (seed 0): Path-GLR 19.9/32.5/42.3 vs.\ point 1.3/15.2/40.1. The advantage does not depend on the process stream.
 \end{itemize}
 
