@@ -69,30 +69,50 @@ def evidence(c, comp: bool):
     return em
 
 
-def red_truth(c):
-    """Red-team user-days from the labelled malicious process starts (Nikulshin & Talhi labels)."""
+def red_labels():
+    """Labelled malicious process starts by domain users (Nikulshin & Talhi labels), in our time/host coordinates."""
     lab = pd.read_parquet("data/optc/labels/malicious.parquet")
     lab = lab[(lab.object == "PROCESS") & (lab.action == "CREATE")].copy()
     m = lab.user.fillna("").str.extract(r"^SYSTEMIA(?:COM|\.COM)\\(.+)$", expand=False)
     lab = lab[m.notna() & ~m.fillna("").str.endswith("$")].assign(u="U_" + m.str.lower())
     t = (pd.to_datetime(lab.timestamp, utc=True, format="ISO8601") - pd.Timestamp("2019-09-16T04:00:00Z")).dt.total_seconds() + 1
-    lab = lab.assign(t=t.astype(np.int64), d=(t.astype(np.int64) - 1) // 86400 + 1)
-    rt = lab.groupby(["u", "d"]).agg(t0=("t", "min"), n=("t", "size")).reset_index()
-    return rt[(rt.d >= TEST[0]) & (rt.d <= TEST[1])].reset_index(drop=True)
+    lab["t"] = t.astype(np.int64)
+    lab["host"] = "C" + lab.hostname.str.extract(r"(\d+)", expand=False).astype(int).astype(str)
+    lab["process"] = lab.image_path.fillna("").str.replace("\\", "/", regex=False).str.rsplit("/", n=1).str[-1].str.lower()
+    lab["d"] = (lab.t - 1) // 86400 + 1
+    return lab[(lab.d >= TEST[0]) & (lab.d <= TEST[1])]
+
+
+def mark_red(days, lab):
+    """Flag the converted events that belong to the red-team campaign: process starts matching a labelled malicious
+    process start (user, host, second, image), and logon sessions of a red user onto a host where that user ran
+    labelled malicious processes, within that user-day's red-team activity window."""
+    key = set(zip(lab.u, lab.host, lab.t, lab.process))
+    win = lab.groupby(["u", "host", "d"]).t.agg(["min", "max"])
+    for d, kd in days.items():
+        p = kd["proc"]
+        p["red"] = [(u, h, t, pr) in key for u, h, t, pr in zip(p.u, p.a, p.time, p.process)] if len(p) else []
+        a = kd["auth"]
+        red = np.zeros(len(a), bool)
+        for i, (u, h, t) in enumerate(zip(a.u, a.b, a.time)):
+            w = win.get((u, h, d)) if False else (win.loc[(u, h, d)] if (u, h, d) in win.index else None)
+            if w is not None and w["min"] - 600 <= t <= w["max"]:
+                red[i] = True
+        a["red"] = red
 
 
 def main():
     score()
     c = con()
+    COLS["proc"] = COLS["proc"] + ", process"
     days = {d: {k: load_day(c, k, d) for k in SCORES} for d in DAYS}
     users = pd.Index(pd.unique(pd.concat([days[d][k][x] for d in DAYS for k in SCORES for x in ("u", "du")])))
     hosts = pd.Index(pd.unique(pd.concat([days[d][k][x] for d in DAYS for k in SCORES for x in ("a", "b")])))
     nu, nn = len(users), len(users) + len(hosts)
-    rt = red_truth(c)
-    rt["ui"] = users.get_indexer(rt.u)
-    log(f"{nu} users, {len(hosts)} hosts; red-team user-days {len(rt)} ({rt.ui.ge(0).sum()} seen in the stream)")
-    rt = rt[rt.ui >= 0].reset_index(drop=True)
-    red_set = set(zip(rt.ui, rt.d))
+    lab = red_labels()
+    mark_red(days, lab)
+    n_red = sum(int(days[d][k].red.sum()) for d in DAYS for k in SCORES)
+    log(f"{nu} users, {len(hosts)} hosts; {len(lab)} labelled malicious process starts, {n_red} matched red events")
 
     def arrays(em):
         out = {}
@@ -103,14 +123,24 @@ def main():
                 ui, du = users.get_indexer(df.u), users.get_indexer(df.du)
                 parts.append(pd.DataFrame({"t": df.time.to_numpy(np.int64), "u": ui,
                                            "a": hosts.get_indexer(df.a) + nu, "b": hosts.get_indexer(df.b) + nu,
-                                           "du": np.where(du != ui, du, -1), "lam": em.llr(k, df)}))
-            z = pd.concat(parts).sort_values("t", kind="stable")
-            out[d] = {k: z[k].to_numpy() for k in z} | {"chain": np.full(len(z), -1, np.int64),
-                                                        "pos": np.zeros(len(z), np.int64)}
-        return out
+                                           "du": np.where(du != ui, du, -1), "lam": em.llr(k, df),
+                                           "chain": np.where(df.red.to_numpy(bool), 0, -1)}))
+            z = pd.concat(parts).sort_values(["t", "chain"], kind="stable")
+            out[d] = {k: z[k].to_numpy() for k in z}
+        # the whole campaign is one chain; pos indexes its events in time order
+        pos = 0
+        for d in DAYS:
+            ch = out[d]["chain"] >= 0
+            out[d]["pos"] = np.zeros(len(ch), np.int64)
+            out[d]["pos"][ch] = np.arange(pos, pos + ch.sum())
+            pos += int(ch.sum())
+        ev = pd.concat([pd.DataFrame({k: out[d][k][out[d]["chain"] >= 0] for k in ("t", "u", "a", "b", "lam")})
+                        for d in DAYS], ignore_index=True)
+        ev["d"] = (ev.t - 1) // 86400 + 1
+        return out, ev
 
-    def run(cfg, arr, hs=()):
-        e = Engine(nn, nu, 12, 1, 1, hs=hs, mode=cfg["mode"], alpha=0.0, beta=float(np.log(3)),
+    def run(cfg, arr, n_ev, hs=()):
+        e = Engine(nn, nu, 12, 1, n_ev, hs=hs, mode=cfg["mode"], alpha=0.0, beta=float(np.log(3)),
                    selfnorm=cfg.get("selfnorm", True), max_hops=cfg.get("L", 8), horizon_days=10.0)
         for d in DAYS:
             z = arr[d]
@@ -122,61 +152,61 @@ def main():
                {"name": "user-CUSUM(lam')", "mode": USER_CUSUM},
                {"name": "path-GLR L=8", "mode": PATH, "L": 8},
                {"name": "path-GLR L=4", "mode": PATH, "L": 4}]
+    allB = BUDGETS + [f"{b}eq" for b in BUDGETS]
     rows, half = [], {}
     for ev_name in ("pcalc", "pcal"):
         em = evidence(c, ev_name == "pcalc")
-        arr = arrays(em)
+        arr, ev = arrays(em)
+        t_start = int(ev.t.min())
+        ud = ev.groupby(["u", "d"]).size().index
         for cfg in configs:
-            e1 = run(cfg, arr)
-            # benign user-days: all val days; on test days every user-day that is not a red-team user-day
-            def thr(lo, hi, budgets, excl_red=False):
-                vals = []
-                for d in range(lo, hi + 1):
-                    v = e1.umax[:, d].copy()
-                    if excl_red:
-                        v[[u for (u, dd) in red_set if dd == d]] = -np.inf
-                    vals.append(v)
-                vm = np.sort(np.concatenate(vals)[np.isfinite(np.concatenate(vals))])[::-1]
+            e1 = run(cfg, arr, len(ev))
+            # benign-only statistics (campaign events are isolated in shadow memory, as in the LANL protocol)
+            def thr(lo, hi, budgets):
+                vm = e1.umax[:, lo:hi + 1].ravel()
+                vm = np.sort(vm[np.isfinite(vm)])[::-1]
                 n = hi - lo + 1
-                return [float(vm[min(int(B * n) - 1, len(vm) - 1)]) if len(vm) else np.inf for B in budgets]
-            hs = thr(*VAL, BUDGETS) + thr(*TEST, BUDGETS, True) + thr(*TEST, [B / 2 for B in BUDGETS], True)
-            e2 = run(cfg, arr, hs)
+                return [float(vm[min(int(B * n) - 1, len(vm) - 1)]) for B in budgets]
+            hs = thr(*VAL, BUDGETS) + thr(*TEST, BUDGETS) + thr(*TEST, [B / 2 for B in BUDGETS])
+            e2 = run(cfg, arr, len(ev), hs)
+            W = e2.out_W[:len(ev)]
             r = {"evidence": ev_name, "config": cfg["name"]}
-            fa_rt = e2.first_alert[rt.ui.to_numpy(), rt.d.to_numpy()]
-            for j, B in enumerate(BUDGETS + [f"{b}eq" for b in BUDGETS]):
-                hit = fa_rt[:, j] < NEVER
-                after = hit & (fa_rt[:, j] >= rt.t0.to_numpy())
-                r[f"userday_recall@{B}"] = round(float(hit.mean()), 3)
-                r[f"userday_recall_after_start@{B}"] = round(float(after.mean()), 3)
-                r[f"user_recall@{B}"] = round(float(pd.Series(hit).groupby(rt.u).any().mean()), 3)
-                det = fa_rt[after, j]
-                r[f"first_alert_h@{B}"] = (round(float((det.min() - rt.t0.min()) / 3600), 2) if len(det) else None)
-                tm = e2.first_alert[:, TEST[0]:TEST[1] + 1, j] < NEVER
-                for (u, dd) in red_set:
-                    tm[u, dd - TEST[0]] = False
-                r[f"benign_alerts_per_day@{B}"] = round(float(tm.sum() / (TEST[1] - TEST[0] + 1)), 1)
-            half[(ev_name, cfg["name"])] = fa_rt[:, 2 * len(BUDGETS):]
+            hits = {}
+            for j, B in enumerate(allB):
+                fa = e2.first_alert[ev.u.to_numpy(), ev.d.to_numpy(), j]
+                hit = (W >= hs[j]) & (fa > ev.t.to_numpy())          # attributable: user-day not alerted earlier
+                hits[B] = hit
+                first = int(np.argmax(hit)) if hit.any() else None
+                r[f"detected@{B}"] = bool(hit.any())
+                r[f"hours_to_detect@{B}"] = round((ev.t[first] - t_start) / 3600, 2) if first is not None else None
+                r[f"dpr@{B}"] = round((first + 1) / len(ev), 4) if first is not None else None
+                r[f"userday_recall@{B}"] = round(float(pd.Series(hit).groupby([ev.u, ev.d]).any().mean()), 3)
+                r[f"lenient_userday_recall@{B}"] = round(float(pd.Series(W >= hs[j]).groupby([ev.u, ev.d]).any().mean()), 3)
+                r[f"benign_alerts_per_day@{B}"] = round(float((e2.first_alert[:, TEST[0]:TEST[1] + 1, j] < NEVER).sum()
+                                                              / (TEST[1] - TEST[0] + 1)), 1)
+            k0 = 2 * len(BUDGETS)
+            half[(ev_name, cfg["name"])] = (W >= np.array(hs[k0:])[:, None]) & np.stack(
+                [e2.first_alert[ev.u.to_numpy(), ev.d.to_numpy(), k0 + j] > ev.t.to_numpy() for j in range(len(BUDGETS))])
             rows.append(r)
-            log(ev_name, cfg["name"], {k: v for k, v in r.items() if k.startswith(("userday_recall_after", "first"))})
-        # two-detector union, each at half the budget (equal-FA thresholds on benign test user-days)
+            log(ev_name, cfg["name"], {k: v for k, v in r.items() if k.startswith(("detected", "hours", "userday"))})
         A, P = half[(ev_name, "point raw")], half[(ev_name, "path-GLR L=8")]
         r = {"evidence": ev_name, "config": "union[point raw + path-GLR L=8]"}
         for j, B in enumerate(BUDGETS):
-            fa = np.minimum(A[:, j], P[:, j])
-            hit = fa < NEVER
-            r[f"userday_recall@{B}eq"] = round(float(hit.mean()), 3)
-            r[f"userday_recall_after_start@{B}eq"] = round(float((hit & (fa >= rt.t0.to_numpy())).mean()), 3)
-            r[f"user_recall@{B}eq"] = round(float(pd.Series(hit).groupby(rt.u).any().mean()), 3)
+            hit = A[j] | P[j]
+            first = int(np.argmax(hit)) if hit.any() else None
+            r[f"detected@{B}eq"] = bool(hit.any())
+            r[f"hours_to_detect@{B}eq"] = round((ev.t[first] - t_start) / 3600, 2) if first is not None else None
+            r[f"dpr@{B}eq"] = round((first + 1) / len(ev), 4) if first is not None else None
+            r[f"userday_recall@{B}eq"] = round(float(pd.Series(hit).groupby([ev.u, ev.d]).any().mean()), 3)
         rows.append(r)
         log(ev_name, r)
-    res = {"n_users": nu, "n_hosts": len(hosts), "red_userdays": rt[["u", "d", "t0", "n"]].to_dict("records"),
-           "rows": rows}
+    res = {"n_users": nu, "n_hosts": len(hosts), "n_red_events": len(ev), "n_red_userdays": len(ud),
+           "red_userdays": [list(map(str, (users[u], d))) for u, d in ud], "rows": rows}
     Path(f"runs/optc{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
     df = pd.DataFrame(rows)
     df.to_csv(f"runs/optc{TAG}.csv", index=False)
     pd.set_option("display.width", 250)
-    cols = ["evidence", "config"] + [f"userday_recall_after_start@{B}" for B in BUDGETS] + \
-           [f"userday_recall_after_start@{B}eq" for B in BUDGETS] + [f"benign_alerts_per_day@{B}" for B in BUDGETS]
+    cols = ["evidence", "config"] + [f"userday_recall@{B}" for B in allB] + [f"dpr@{B}" for B in allB]
     print(df[[c for c in cols if c in df]].to_string(index=False))
 
 
