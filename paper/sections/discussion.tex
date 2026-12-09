@@ -18,4 +18,10 @@ Real quiet campaigns, which would be the decisive test, are scarce in public dat
 \paragraph{Branching prior} Charging extensions by the number of events a node received penalizes low-and-slow chains through busy servers. A time-based prior, which charges by elapsed time rather than by traffic, is a natural extension.
 
 \section{Conclusion}\label{sec:conclusion}
-\todo{write last}
+Patient intruders who move laterally with valid credentials can keep every individual step below the alert threshold that a security operations team can afford. Per-event detectors, including state-of-the-art temporal-graph link predictors that look solved on the LANL red team, then miss almost all such chains. We showed that the missing signal is structural. Weak evidence becomes decisive when it is accumulated along linked, time-ordered identity paths, provided that accumulation is calibrated per entity.
+
+Path-GLR implements this as an exactly computable sequential likelihood-ratio statistic. A label-free variant controls alerts through e-values, and a learned triage stage spends the analyst budget on the alerts most likely to belong to a chain. Together they detect an order of magnitude more quiet chains than point detection at small budgets. They do so without loss on unseen attack templates, and with higher recall as chains grow longer.
+
+The same calibration that suppresses benign noise also discounts a persistent, loud attacker. Quiet and loud adversaries therefore call for complementary detectors, and a budget-split union is a simple and effective operating point.
+
+We release the replay-based chain-injection benchmark, its isolated and attributable protocol, and the DPR metric \todo{release URL}, so that future detectors are evaluated on the adversary that matters rather than only on the one that is easy to see. Validation on real quiet campaigns, change-aware normalization and time-based branching priors are the most important next steps.
