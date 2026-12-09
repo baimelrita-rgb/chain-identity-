@@ -149,3 +149,18 @@ Union (point raw + Path-GLR) & 22.6 & \textbf{41.4} & \textbf{61.8} & 2.1 & 15.4
 The LANL red team is the opposite of our threat model. It works from a few source hosts and repeats strongly anomalous logons. On it the raw point detector is the best single detector, and Path-GLR is weak (Table~\ref{tab:redteam}). The cause is the conditional self-normalization. A host that keeps producing anomalous events is learned to be ``always unusual'' and is discounted, which is exactly what removes benign noise in the quiet setting. Capping each event's contribution to the entity baseline does not resolve this tension. On seed 1 it improves quiet-chain recall (33.7/43.0/60.5\%) but lowers red-team recall further.
 
 Loud and quiet adversaries therefore call for different statistics, and a deployment should run both. The union of the raw point detector and Path-GLR, each with half of the analyst budget and exact attribution, keeps the quiet-chain recall of Path-GLR at $B\ge100$ (41.4 and 61.8\%) and most of the point detector's red-team recall (15.4 and 74.9\%). At $B=10$ the half budget costs both sides. Label-free point detectors catch the red team even better (47.5\% of user-days at $B=100$, seed 0), which suggests a label-free point detector as the loud-attack half of the union.
+
+\subsection{Adaptive adversary: breaking the path}\label{sec:exp-adaptive}
+An adversary who knows Path-GLR can deny it the links it accumulates over. We simulate this worst case on seed~0. Before each step, with probability $p$, the attacker switches to a fresh compromised identity on fresh hosts that share no entity with the earlier steps. Each chain is split into segments, and the user and host nodes of every segment after the first are mapped to other, randomly chosen real users and hosts. The per-event evidence is unchanged, so the experiment isolates the value of linking.
+\begin{table}[t]\centering\small
+\caption{Path-breaking adversary (seed 0): test chain recall (\%) at equal false alarms. $p$ is the probability of breaking the path before a step.}\label{tab:adaptive}
+\begin{tabular}{llccc}\toprule
+$p$ & Method & $B=10$ & $B=100$ & $B=1000$ \\\midrule
+0 & point ($\lambda'$) & 3.1 & 25.5 & 54.4 \\
+ & Path-GLR ($L=8$) & 33.8 & 42.8 & 53.9 \\\midrule
+0.5 & point ($\lambda'$) & 3.1 & 22.8 & 55.1 \\
+ & Path-GLR ($L=8$) & 12.4 & 17.3 & 32.2 \\
+ & Path-GLR ($L=4$) & 6.6 & 18.0 & 37.2 \\
+\bottomrule\end{tabular}
+\end{table}
+Table~\ref{tab:adaptive} shows that breaking half of the links removes most of the gain. Path-GLR still detects four times as many chains as point detection at $B=10$, because the remaining linked segments accumulate. At larger budgets it falls below the point detector: its threshold is set by benign \emph{paths}, so an isolated step must be more extreme to cross it than the point detector's threshold. \todo{add $p=1$ and the union rows.} Path breaking is therefore an effective evasion, but it is not free. The attacker must hold an independent credential and foothold for every unlinked segment, and cannot reuse the access gained in one step for the next, which is the very purpose of lateral movement. Running Path-GLR together with a point detector bounds the loss.
