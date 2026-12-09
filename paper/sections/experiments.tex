@@ -11,17 +11,17 @@ All results are means over five benchmark seeds (independent chain sets, entity 
   \item \emph{TGN} \citep{rossi2020tgn}: memory, temporal attention and link prediction, on remote authentications merged per 10-minute host pair (about 33M events).
   \item \emph{Path-GLR}: $\beta=\log 3$, $H=22$ days, $L=8$ (main) or $L=4$.
 \end{itemize}
-Euler and TGN are our reimplementations. On the real LANL red-team authentications, their published setting, they reach AUC 0.90 and 0.94, which confirms that they work. TGN was run on seed 0 only (CPU cost).
+Euler and TGN are our reimplementations. On the real LANL red-team authentications, their published setting, they reach AUC 0.90 and 0.94, which confirms that they work.
 
 \paragraph{Go/no-go pilot} Under the isolated, attributable protocol, per-entity accumulation of point scores (decayed sums per account, source or destination) added no recall over the point detector: 0.3/9.5/36\,\% at $B=10/100/1000$. An oracle that knows each chain's path and sums its surprisal over an i.i.d.\ null shows 18--36\,\% headroom. Accumulation helps only if it is restricted to the right paths and calibrated per entity, which is what Path-GLR is designed to do.
 
 \subsection{Main results}\label{sec:exp-main}
 \begin{table}[t]\centering\small
-\caption{Test chain recall (\%) at equal false alarms ($B$ benign alerting user-days per test day). DPR, recall@50\% (R@50) and decoy recall at $B=100$. Mean $\pm$ 95\% CI over 5 seeds (TGN: seed 0).}\label{tab:main}
+\caption{Test chain recall (\%) at equal false alarms ($B$ benign alerting user-days per test day). DPR, recall@50\% (R@50) and decoy recall at $B=100$. Mean $\pm$ 95\% CI over 5 seeds.}\label{tab:main}
 \begin{tabular}{lcccccc}\toprule
 Method & $B=10$ & $B=100$ & $B=1000$ & DPR & R@50 & Decoy \\\midrule
 Euler & 0.2$\pm$0.1 & 1.5$\pm$0.4 & 7.3$\pm$0.8 & 0.49 & -- & 0.7 \\
-TGN & 0.1 & 0.5 & 9.9 & 0.39 & -- & 0.3 \\
+TGN & 0.2$\pm$0.3 & 1.3$\pm$1.3 & 11.9$\pm$3.1 & 0.47 & -- & 1.0 \\
 Point ($\lambda$) & 1.3$\pm$0.5 & 18.3$\pm$7.8 & 53.7$\pm$1.5 & 0.59 & 7.8 & 7.8 \\
 Point ($\lambda'$) & 3.4$\pm$0.3 & 24.4$\pm$1.1 & 53.2$\pm$1.2 & 0.59 & 10.9 & 10.1 \\
 Per-account CUSUM & 0.1$\pm$0.1 & 1.0$\pm$0.4 & 33.7$\pm$2.4 & 0.70 & 0.2 & 0.4 \\
@@ -97,17 +97,17 @@ point detector (raw $\lambda$) & 1.2 & 18.2 & 53.3 \\
 
 \paragraph{Label-free evidence} Table~\ref{tab:labelfree} replaces the learned evidence by e-value calibrators of the point detector's benign $p$-values, either of the sum score or averaged over the rarity components (an average of e-values is an e-value). No attack label is used.
 \begin{table}[t]\centering\small
-\caption{Label-free evidence (seed 0): test chain recall (\%) at equal false alarms.}\label{tab:labelfree}
+\caption{Label-free evidence (component e-values): test chain recall (\%) at equal false alarms, mean $\pm$ 95\% CI over 5 seeds; learned evidence for reference.}\label{tab:labelfree}
 \begin{tabular}{llccc}\toprule
 Evidence & Method & $B=10$ & $B=100$ & $B=1000$ \\\midrule
-component e-values & point (raw) & 0.7 & 3.3 & 50.2 \\
- & point ($\lambda'$) & 0.4 & 4.5 & 36.1 \\
- & Path-GLR ($L=8$) & \textbf{4.8} & \textbf{22.4} & 46.1 \\
-sum-score e-value & Path-GLR ($L=4$) & 4.3 & 23.0 & 45.3 \\\midrule
-learned & Path-GLR ($L=8$) & 33.8 & 42.8 & 53.9 \\
+component e-values & point (raw) & 0.4$\pm$0.3 & 3.0$\pm$0.7 & 49.0$\pm$1.4 \\
+ & point ($\lambda'$) & 0.2$\pm$0.2 & 4.4$\pm$0.2 & 37.0$\pm$1.5 \\
+ & Path-GLR ($L=4$) & 1.4$\pm$0.3 & 13.7$\pm$2.0 & 39.7$\pm$2.1 \\
+ & Path-GLR ($L=8$) & \textbf{3.9$\pm$0.8} & \textbf{21.2$\pm$1.1} & 45.9$\pm$0.6 \\\midrule
+learned & Path-GLR ($L=8$) & 27.4$\pm$7.5 & 40.9$\pm$3.7 & 54.0$\pm$1.0 \\
 \bottomrule\end{tabular}
 \end{table}
-Path accumulation keeps a large relative gain without labels: seven times the point detector's recall at $B=10$ and five times at $B=100$. The absolute level, however, comes largely from the learned evidence, which knows which rarity components matter for attacks. The label-free variant is the conservative deployment option when no attack data exist, and it carries the formal guarantee of Section~\ref{sec:path}.
+Path accumulation keeps a large relative gain without labels, consistently over five seeds: about ten times the point detector's recall at $B=10$ and five times at $B=100$. At $B=1000$ the raw point detector is slightly better (49.0 vs.\ 45.9\,\%). The absolute level, however, comes largely from the learned evidence, which knows which rarity components matter for attacks. The label-free variant is the conservative deployment option when no attack data exist, and it carries the formal guarantee of Section~\ref{sec:path}.
 
 \subsection{Post-alert triage}\label{sec:exp-triage}
 \begin{table}[t]\centering\small
