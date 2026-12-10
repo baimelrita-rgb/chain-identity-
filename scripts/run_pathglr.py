@@ -263,6 +263,10 @@ def evaluate(cfg, cache, vocab, cev, links, n_chains):
             out[f"{tag}.dpr@{B}"] = round(sm["mean_dpr_detected"], 4)
             out[f"{tag}.recall50@{B}"] = round(sm["recall@50%"], 4)
     out["_per_chain"] = per_chain.assign(config=cfg["name"])
+    # benign threshold per day at each budget (B-th largest user-day maximum of that day): stationarity check
+    um = e1.umax[:, 1:max(DAYS) + 1]
+    srt = -np.sort(-np.where(np.isfinite(um), um, -np.inf), axis=0)
+    out["daily_threshold"] = {str(B): [float(x) if np.isfinite(x) else None for x in srt[B - 1]] for B in BUDGETS}
     # validation on the real LANL red team: share of red-team user-days that alert (any time that day / at or
     # after the day's first red-team event) and share of red-team users ever alerting on a red-team day
     rt = redteam_userdays(vocab)
