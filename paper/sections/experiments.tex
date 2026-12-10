@@ -38,6 +38,24 @@ Table~\ref{tab:main} shows the main comparison.
   \item \emph{Deployable thresholds} (set on validation days) give the same picture: Path-GLR 36.4$\pm$2.2 / 44.6$\pm$2.5 / 50.4$\pm$1.6 vs.\ point ($\lambda'$) 5.2$\pm$0.8 / 22.1$\pm$1.2 / 53.3$\pm$1.2.
 \end{itemize}
 
+\paragraph{Threshold stationarity} A fixed alert threshold is deployable only if the daily score distribution of benign traffic does not drift. Figure~\ref{fig:thr} plots, for each day of seed~1, the $B$-th largest benign user-day score, i.e.\ the threshold that would have produced exactly $B$ alerts that day. After a warm-up of about six days, while the 22-day window and the self-normalization statistics fill, the Path-GLR threshold is nearly flat: its coefficient of variation over days 8--58 is 2.0\,\%, 2.5\,\% and 4.9\,\% at $B=10$, 100 and 1000. The raw point detector varies far more, 9.7\,\%, 14.1\,\% and 32.4\,\%, with clear weekly dips. Self-normalized accumulation therefore makes the alert volume more predictable, which is why validation-set thresholds transfer to the test days.
+\begin{figure}[t]\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.6cm},width=0.47\linewidth,height=4.2cm,xlabel={Day},xmin=1,xmax=58,tick label style={font=\footnotesize},label style={font=\footnotesize},title style={font=\small},legend style={font=\scriptsize,draw=none,fill=none},legend pos=south east,every axis plot/.append style={thick}]
+\nextgroupplot[title={Path-GLR ($L=8$)},ylabel={Daily threshold}]
+\addplot[color=blue!80!black] table[x=day,y=b10]{figs/thr_pglr.dat};
+\addplot[color=blue!50] table[x=day,y=b100]{figs/thr_pglr.dat};
+\addplot[color=blue!25] table[x=day,y=b1000]{figs/thr_pglr.dat};
+\legend{$B=10$,$B=100$,$B=1000$}
+\nextgroupplot[title={Point detector (raw $\lambda$)}]
+\addplot[color=blue!80!black] table[x=day,y=b10]{figs/thr_point.dat};
+\addplot[color=blue!50] table[x=day,y=b100]{figs/thr_point.dat};
+\addplot[color=blue!25] table[x=day,y=b1000]{figs/thr_point.dat};
+\end{groupplot}
+\end{tikzpicture}
+\caption{Daily alert threshold (the $B$-th largest benign user-day score) over the 58 days, seed~1. Path-GLR is stable after warm-up; the point detector drifts and dips on weekends.}\label{fig:thr}
+\end{figure}
+
 \subsection{When does path accumulation help?}\label{sec:exp-breakdown}
 \begin{table}[t]\centering\small
 \caption{Recall (\%) at $B=10$ and $B=100$ by chain property, Path-GLR vs.\ point ($\lambda'$), 5 seeds.}\label{tab:breakdown}
