@@ -169,23 +169,23 @@ The LANL red team is the opposite of our threat model. It works from a few sourc
 Loud and quiet adversaries therefore call for different statistics, and a deployment should run both. The union of the raw point detector and Path-GLR, each with half of the analyst budget and exact attribution, keeps the quiet-chain recall of Path-GLR at $B\ge100$ (41.4 and 61.8\%) and most of the point detector's red-team recall (15.4 and 74.9\%). At $B=10$ the half budget costs both sides. Label-free point detectors catch the red team even better (47.5\% of user-days at $B=100$, seed 0), which suggests a label-free point detector as the loud-attack half of the union.
 
 \subsection{Adaptive adversary: breaking the path}\label{sec:exp-adaptive}
-An adversary who knows Path-GLR can deny it the links it accumulates over. We simulate this worst case on seed~0. Before each step, with probability $p$, the attacker switches to a fresh compromised identity on fresh hosts that share no entity with the earlier steps. Each chain is split into segments, and the user and host nodes of every segment after the first are mapped to other, randomly chosen real users and hosts. The per-event evidence is unchanged, so the experiment isolates the value of linking.
+An adversary who knows Path-GLR can deny it the links it accumulates over. We simulate this worst case on seeds 0--2. Before each step, with probability $p$, the attacker switches to a fresh compromised identity on fresh hosts that share no entity with the earlier steps. Each chain is split into segments, and the user and host nodes of every segment after the first are mapped to other, randomly chosen real users and hosts. The per-event evidence is unchanged, so the experiment isolates the value of linking.
 \begin{table}[t]\centering\small
-\caption{Path-breaking adversary (seed 0): test chain recall (\%) at equal false alarms. $p$ is the probability of breaking the path before a step.}\label{tab:adaptive}
+\caption{Path-breaking adversary: test chain recall (\%) at equal false alarms, mean $\pm$ s.d.\ over 3 seeds. $p$ is the probability of breaking the path before a step.}\label{tab:adaptive}
 \begin{tabular}{llccc}\toprule
 $p$ & Method & $B=10$ & $B=100$ & $B=1000$ \\\midrule
-0 & point (raw $\lambda$) & 1.6 & 22.1 & 54.8 \\
- & Path-GLR ($L=8$) & 33.8 & 42.8 & 53.9 \\
- & union (half budget each) & 31.6 & 44.5 & 62.1 \\\midrule
-0.5 & point (raw $\lambda$) & 1.6 & 22.3 & 56.9 \\
- & Path-GLR ($L=8$) & 12.4 & 17.4 & 31.4 \\
- & union (half budget each) & 12.0 & 23.3 & 54.0 \\\midrule
-1 & point (raw $\lambda$) & 1.6 & 22.3 & 57.0 \\
- & Path-GLR ($L=8$) & 4.6 & 7.3 & 22.3 \\
- & union (half budget each) & 5.0 & 14.7 & 49.5 \\
+0 & point (raw $\lambda$) & 1.2$\pm$0.4 & 15.9$\pm$5.5 & 53.3$\pm$1.5 \\
+ & Path-GLR ($L=8$) & 30.7$\pm$2.8 & 39.8$\pm$3.5 & 53.7$\pm$0.9 \\
+ & union (half budget each) & 28.4$\pm$2.8 & 40.5$\pm$3.4 & 61.8$\pm$0.3 \\\midrule
+0.5 & point (raw $\lambda$) & 1.1$\pm$0.4 & 16.1$\pm$5.6 & 55.3$\pm$1.5 \\
+ & Path-GLR ($L=8$) & 11.6$\pm$0.9 & 16.2$\pm$1.6 & 30.8$\pm$0.7 \\
+ & union (half budget each) & 11.0$\pm$1.0 & 21.1$\pm$1.9 & 52.1$\pm$1.9 \\\midrule
+1 & point (raw $\lambda$) & 1.1$\pm$0.4 & 16.1$\pm$5.5 & 56.2$\pm$0.8 \\
+ & Path-GLR ($L=8$) & 4.7$\pm$0.2 & 7.1$\pm$0.2 & 22.8$\pm$1.0 \\
+ & union (half budget each) & 4.7$\pm$0.4 & 13.5$\pm$1.5 & 48.2$\pm$1.3 \\
 \end{tabular}
 \end{table}
-Table~\ref{tab:adaptive} shows that breaking half of the links removes most of the gain. Path-GLR still detects four times as many chains as point detection at $B=10$, because the remaining linked segments accumulate. At larger budgets it falls below the point detector: its threshold is set by benign \emph{paths}, so an isolated step must be more extreme to cross it than the point detector's threshold. When every link is broken ($p=1$), Path-GLR keeps only a marginal edge at $B=10$ and loses clearly at larger budgets. The two-detector union is the robust operating point. At $p=0.5$ it matches the better of the two detectors at every budget (12.0/23.3/54.0\,\%), and at $p=1$ it gives up 7.5 points to point detection at $B=1000$ in exchange for 30 points at $B=10$ when the attacker does not break paths. Path breaking is therefore an effective evasion, but it is not free. The attacker must hold an independent credential and foothold for every unlinked segment, and cannot reuse the access gained in one step for the next, which is the very purpose of lateral movement. Running Path-GLR together with a point detector bounds the loss.
+Table~\ref{tab:adaptive} shows that breaking half of the links removes most of the gain. Path-GLR still detects ten times as many chains as point detection at $B=10$, because the remaining linked segments accumulate. At larger budgets it falls below the point detector: its threshold is set by benign \emph{paths}, so an isolated step must be more extreme to cross it than the point detector's threshold. When every link is broken ($p=1$), Path-GLR keeps only a marginal edge at $B=10$ and loses clearly at larger budgets. The two-detector union is the robust operating point. At $p=0.5$ it stays within about three points of the better of the two detectors at every budget (11.0/21.1/52.1\,\%) and beats both at $B=100$, and at $p=1$ it gives up 8 points to point detection at $B=1000$ in exchange for 27 points at $B=10$ when the attacker does not break paths. Path breaking is therefore an effective evasion, but it is not free. The attacker must hold an independent credential and foothold for every unlinked segment, and cannot reuse the access gained in one step for the next, which is the very purpose of lateral movement. Running Path-GLR together with a point detector bounds the loss.
 
 \subsection{Real-attack validation on DARPA OpTC}\label{sec:exp-optc}
 The LANL red team is a single loud intrusion. As an independent real-data test, we use the DARPA Operationally Transparent Cyber (OpTC) dataset: ten days of endpoint telemetry from about 600 Windows hosts, with a red-team campaign on the last three days. We use the corrected release of the dataset (Inria, doi:10.57745/UXCWOC) and the event-level labels of \citet{nikulshin2024optc}. The campaign is a genuine multi-day, multi-host chain with credential switches. An initial account (\texttt{zleazer}) is followed by \texttt{Administrator}, then by the stolen accounts of regular users (\texttt{bantonio}, \texttt{sysadmin}, \texttt{rsantilli}, \texttt{dcoombes}), including a mass spread to about 500 hosts on the second day.
