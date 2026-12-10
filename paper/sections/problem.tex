@@ -7,7 +7,7 @@ We observe a time-ordered stream of events $e_i = (t_i, u_i, a_i, b_i, v_i, x_i)
 A \emph{chain} is a sequence of events $C=(e_{c_1},\dots,e_{c_k})$, $3\le k\le 8$, with increasing timestamps, in which consecutive events are \emph{linked}: $e_{c_{j+1}}$ is performed by the same or the switched-to account of $e_{c_j}$ ($u_{c_{j+1}}\in\{u_{c_j},v_{c_j}\}$), or it continues from the host that $e_{c_j}$ reached ($a_{c_{j+1}} = b_{c_j}$). Gaps between consecutive steps range from hours to a week.
 
 \paragraph{Quiet chains}
-Let $s(e)$ be the score of a calibrated point detector and $\tau_B$ its threshold at an alert budget of $B$ alerting user-days per day. A chain is \emph{quiet at budget $B$} if $s(e_{c_j}) < \tau_B$ for all $j$. In our benchmark, \prelim{99.6\,\%} of test chains are quiet at $B=100$.
+Let $s(e)$ be the score of a calibrated point detector and $\tau_B$ its threshold at an alert budget of $B$ alerting user-days per day. A chain is \emph{quiet at budget $B$} if $s(e_{c_j}) < \tau_B$ for all $j$. In our benchmark, 99.5\,\% (s.d.\ 0.1\,\% over five seeds) of test chains are quiet at $B=100$.
 
 \paragraph{Task and alert unit}
 At every event the detector outputs a statistic $W_i$ and raises an alert for account $u_i$ when $W_i\ge h$. Analysts investigate accounts, so the alert unit is the \emph{user-day}: repeated crossings by the same account on the same day form one alert. The threshold $h$ is set so that the benign stream produces $B$ alerting user-days per day.

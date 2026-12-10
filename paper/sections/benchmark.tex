@@ -4,7 +4,7 @@
 We use 58 days of LANL authentication and process-start events \citep{kent2015lanl}. Only successful and failed LogOn authentications and process starts by user accounts (\texttt{U*}) are kept. Days are split chronologically into warm-up (1--7), test (8--30), train (31--54) and validation (55--58). Placing the test period first keeps the real red-team activity (days 2--30) inside it for the validation of Section~\ref{sec:exp-redteam}. The price is that train follows test in time. Every detector is strictly causal, so this does not leak future information into test scores, but it is a deviation from a forward split that we state explicitly. Network flows end at day 30 in LANL. To avoid a modality asymmetry between splits we treat flows as unobserved everywhere.
 
 \subsection{Chain generation}
-\paragraph{Templates} Chains are instantiated from \todo{12} technique sequences derived from the adversary-emulation plans of the Center for Threat-Informed Defense \todo{cite CTID; list templates in appendix}. A sequence lists ATT\&CK techniques (e.g.\ T1087 account discovery $\to$ T1003.001 LSASS dumping $\to$ T1021.002 SMB remote logon), each with an observable event kind (authentication or process start) and a role (stay, move to a new host, switch credentials). A quarter of the templates are held out of train and validation.
+\paragraph{Templates} Chains are instantiated from 12 technique sequences that project documented attack flows of the Center for Threat-Informed Defense Attack Flow corpus \citep{ctid2023attackflow} onto LANL-observable events (Appendix~\ref{app:templates}). A sequence lists ATT\&CK techniques (e.g.\ T1087 account discovery $\to$ T1003.001 LSASS dumping $\to$ T1021.002 SMB remote logon), each with an observable event kind (authentication or process start) and a role (stay, move to a new host, switch credentials). A quarter of the templates are held out of train and validation.
 
 \paragraph{Replay principle} Each step is realised by replaying real behaviour of the compromised account:
 \begin{itemize}
@@ -23,12 +23,21 @@ Chains have 3--8 steps with mean gaps of 6\,h to 21 days (scaled by $U(0.5,1.5)$
 \paragraph{Scoring} The injected events are merged into the real streams, and the point detector is re-run causally over the merged streams. Every injected link therefore receives the score a deployed detector would have given it.
 
 \subsection{Realism}\label{sec:realism}
-A gradient-boosted discriminator tries to separate injected links from real events of the same accounts (or hosts) using features that the replay should leave indistinguishable: hour, weekday, process popularity, and the activity of the account and of the host within $\pm1$\,h.
-\begin{itemize}
-  \item \emph{Authentication links}: the 5-fold AUC is \prelim{0.60} with an account-stratified reference and \prelim{0.64} when score-matched.
-  \item \emph{Process links}: an earlier version that replayed the host's process times reached \prelim{0.74}. Its injected starts fell outside the account's session bursts and inflated the time-rarity component. Replaying the account's own process times lowers the activity-feature AUC to \prelim{0.55}. The remaining overall AUC of \prelim{0.70} stems mostly from host activity: the account acts on a host that is not its usual one, at a quiet moment there. This is in part inherent to lateral movement.
-\end{itemize}
-The rarity components themselves differ strongly, as intended (that is the chain's weak signal). The learned evidence model uses only those components, never the activity features. We report all results also on authentication only (Section~\ref{sec:exp-ablation}). \todo{table; all seeds}
+A gradient-boosted discriminator tries to separate injected links from real events of the same accounts (or hosts) using features that the replay should leave indistinguishable: hour, weekday, process popularity, and the activity of the account and of the host within $\pm1$\,h. Table~\ref{tab:realism} reports its 5-fold AUC (0.5 means indistinguishable).
+\begin{table}[t]\centering\small
+\caption{Realism of injected links: discriminator AUC on replay-invariant features, mean $\pm$ 95\% CI over 5 seeds.}\label{tab:realism}
+\begin{tabular}{llc}\toprule
+Event kind & Reference set & AUC \\\midrule
+authentication & real events of the same accounts & 0.596$\pm$0.004 \\
+ & same, matched on score percentile and remoteness & 0.637$\pm$0.003 \\\midrule
+process start & real starts on the same hosts & 0.737$\pm$0.006 \\
+ & same, matched on score percentile & 0.771$\pm$0.009 \\
+ & real starts of the same accounts & 0.711$\pm$0.010 \\
+ & \quad single feature: account activity $\pm$1\,h & 0.551$\pm$0.005 \\
+ & \quad single feature: host activity $\pm$1\,h & 0.606$\pm$0.010 \\
+\bottomrule\end{tabular}
+\end{table}
+Authentication links are close to indistinguishable. Process links are less so. An earlier version that replayed the host's process times placed injected starts outside the account's session bursts; replaying the account's own process times brings the account-activity feature down to 0.55. The remaining signal stems mostly from host activity: the account acts on a host that is not its usual one, at a quiet moment there. This is in part inherent to lateral movement. The rarity components themselves differ strongly, as intended, since they are the chain's weak signal. The learned evidence model uses only those components, never the activity features, and all main results hold on authentication alone (Section~\ref{sec:exp-ablation}) and on the real OpTC campaign (Section~\ref{sec:exp-optc}).
 
 \subsection{Evaluation protocol}\label{sec:protocol}
 \paragraph{Isolation} Injecting thousands of chains into one stream would let chains share state and inflate both aggregation methods and baselines. In our protocol every chain is evaluated against the clean benign state plus its \emph{own} shadow memory only. Chain events read the clean memory and their shadow, and write only their shadow. Benign events never see any chain. All methods, including Euler and TGN, are run under this protocol.

@@ -1,0 +1,20 @@
+\section{Attack templates}\label{app:templates}
+Table~\ref{tab:templates} lists the twelve core templates. Each one is a projection of a documented flow of the Center for Threat-Informed Defense Attack Flow corpus \citep{ctid2023attackflow} onto the ATT\&CK techniques that the LANL data can observe. The order is the order of the flow. Every step references the exact action instance of its source flow, and every technique was validated against ATT\&CK v20.1. The core set contains the templates with at least one lateral-movement or credential step, at least four steps and at least two event kinds. A seeded quarter of them ($\dagger$) is held out and appears only in test chains. A chain of length 3--8 is a contiguous window of a template. The templates, the extraction and validation scripts, and the source references are released with the benchmark.
+\begin{table}[h]\centering\small
+\caption{Core chain templates (12). Steps: technique sequence after projection onto LANL-observable events; Auth: number of authentication steps. $\dagger$: held out of training and validation.}\label{tab:templates}
+\begin{tabular}{lccp{0.55\linewidth}}\toprule
+Source flow & Steps & Auth & Technique sequence \\\midrule
+Gootloader & 13 & 7 & \footnotesize T1053.005 $\to$ T1087 $\to$ T1047 $\to$ T1021.006 $\to$ T1021.001 $\to$ T1021.002 $\to$ T1021.006 $\to$ T1021.001 $\to$ T1021.006 $\to$ T1039 $\to$ T1046 $\to$ T1039 $\to$ T1021.001 \\
+CISA Iranian APT & 12 & 7 & \footnotesize T1136.001 $\to$ T1016.001 $\to$ T1053.005 $\to$ T1021.001 $\to$ T1078.001 $\to$ T1136.002 $\to$ T1021.001 $\to$ T1570 $\to$ T1021.001 $\to$ T1018 $\to$ T1098 $\to$ T1003.001 \\
+FIN13 Case 1 & 14 & 6 & \footnotesize T1046 $\to$ T1033 $\to$ T1570 $\to$ T1003 $\to$ T1021.004 $\to$ T1005 $\to$ T1570 $\to$ T1558.003 $\to$ T1078 $\to$ T1570 $\to$ T1110 $\to$ T1570 $\to$ T1021.001 $\to$ T1078 \\
+Conti Ransomware & 8 & 5 & \footnotesize T1018 $\to$ T1021.002 $\to$ T1046 $\to$ T1021.001 $\to$ T1021.002 $\to$ T1021.001 $\to$ T1087.002 $\to$ T1484.001 \\
+Black Basta Ransomware & 8 & 4 & \footnotesize T1136 $\to$ T1484.001 $\to$ T1098 $\to$ T1021.001 $\to$ T1569.002 $\to$ T1560.001 $\to$ T1047 $\to$ T1083 \\
+DFIR - BumbleBee Round 2 & 7 & 3 & \footnotesize T1482 $\to$ T1087 $\to$ T1003.001 $\to$ T1021.001 $\to$ T1136.002 $\to$ T1016 $\to$ T1021.001 \\
+FIN13 Case 2$^{\dagger}$ & 6 & 3 & \footnotesize T1003.001 $\to$ T1078 $\to$ T1005 $\to$ T1021 $\to$ T1078 $\to$ T1041 \\
+OceanLotus$^{\dagger}$ & 9 & 2 & \footnotesize T1082 $\to$ T1041 $\to$ T1018 $\to$ T1021 $\to$ T1021.004 $\to$ T1135 $\to$ T1041 $\to$ T1083 $\to$ T1041 \\
+MITRE NERVE$^{\dagger}$ & 4 & 2 & \footnotesize T1078 $\to$ T1021.001 $\to$ T1005 $\to$ T1041 \\
+Turla - Snake Emulation Plan & 11 & 1 & \footnotesize T1057 $\to$ T1082 $\to$ T1057 $\to$ T1087.002 $\to$ T1057 $\to$ T1078.002 $\to$ T1569.002 $\to$ T1069.002 $\to$ T1087.002 $\to$ T1018 $\to$ T1003.001 \\
+SolarWinds & 8 & 1 & \footnotesize T1569.002 $\to$ T1057 $\to$ T1482 $\to$ T1003.006 $\to$ T1078 $\to$ T1047 $\to$ T1082 $\to$ T1005 \\
+Cobalt Kitty Campaign & 5 & 1 & \footnotesize T1053.005 $\to$ T1018 $\to$ T1016 $\to$ T1003.004 $\to$ T1550.003 \\
+\bottomrule\end{tabular}
+\end{table}
