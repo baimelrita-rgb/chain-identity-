@@ -10,19 +10,22 @@
 \newtheorem{proposition}{Proposition}
 \newtheorem{definition}{Definition}
 
+\makeatletter\def\ps@pprintTitle{\let\@oddhead\@empty\let\@evenhead\@empty\let\@oddfoot\@empty\let\@evenfoot\@oddfoot}\makeatother % no preprint footer (overlaps author notes)
 \journal{Computers \& Security}
 
 \begin{document}
 \begin{frontmatter}
 \title{Below the Threshold: Path-Structured Evidence Accumulation for Detecting Quiet, Multi-Day Identity Attack Chains}
 
-\author[aff1]{Margarita Baimel-Lerman\corref{cor1}}
-% \ead{...}  % TODO: corresponding e-mail
-\author[aff2]{Eduard Petlenko}
-\author[aff2]{Dmitry Vaimel}
+\author[aff1]{Margarita Baimel Lerman\corref{cor1}}
+\ead{baimelrita@gmail.com}
+\author[aff1]{Eduard Petlenkov}
+\ead{eduard.petlenkov@taltech.ee}
+\author[aff2]{Dmitry Baimel}
+\ead{dmitrba@sce.ac.il}
 \cortext[cor1]{Corresponding author.}
-\affiliation[aff1]{organization={\todo{affiliation}}}
-\affiliation[aff2]{organization={\todo{affiliation}}}
+\affiliation[aff1]{organization={Tallinn University of Technology (TalTech)},city={Tallinn},country={Estonia}}
+\affiliation[aff2]{organization={SCE -- Shamoon College of Engineering},city={Beer-Sheva},country={Israel}}
 
 \begin{abstract}
 \input{sections/abstract}
