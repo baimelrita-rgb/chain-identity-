@@ -1,5 +1,14 @@
 \section{Discussion and limitations}\label{sec:discussion}
 
+\paragraph{Deployment in practice} Path-GLR is designed to run next to an existing security monitoring pipeline rather than to replace it.
+\begin{itemize}
+  \item \emph{Inputs.} It needs only two event types that most Windows enterprises already collect: logon events with account, source and destination host, and process-creation events with account and host (for example Windows Security events 4624/4625 and 4688, or the equivalent EDR records). On OpTC the same code ran unchanged on EDR telemetry.
+  \item \emph{Cost.} Detection is a single pass over the event stream with $O(L)$ work per event and a few megabytes of state. One CPU core processes about 450{,}000 events per second, far more than the event rate of a large enterprise.
+  \item \emph{Calibration without attack data.} The label-free variant uses benign history only: a reference sample of point-detector scores and the entity baselines of Section~\ref{sec:selfnorm}, which update continuously with a seven-day half-life. Thresholds are set from the desired number of alerting user-days per day and remain stable from day to day (Figure~\ref{fig:thr}), so the analyst workload is predictable.
+  \item \emph{Explainable output.} Every alert carries the linked path that produced it, that is, the accounts, hosts and events of the suspected chain, which is the starting point of an investigation.
+  \item \emph{Recommended configuration.} Run Path-GLR together with a raw point detector, each with half of the analyst budget (Sections~\ref{sec:exp-redteam} and~\ref{sec:exp-adaptive}). The union keeps most of the quiet-chain gain and most of the point detector's coverage of loud and path-breaking attacks.
+\end{itemize}
+
 \paragraph{Synthetic chains} Our chains are injected, not observed. We mitigate this in five ways:
 \begin{itemize}
   \item the replay principle;

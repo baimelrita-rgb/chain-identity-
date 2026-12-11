@@ -23,7 +23,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # add ,graph for to
 Raw data goes under `data/` (git-ignored; see `docs/DATASETS.md` for download sources and licences).
 
 ## Paper and reproduction
-The manuscript (LaTeX, Elsevier `elsarticle`, prepared for *Computers & Security*) is in [`paper/`](paper): `main.tex`, `sections/`, `highlights.tex`. Build with `latexmk -pdf main.tex`.
+The manuscript (LaTeX, Elsevier `elsarticle`, prepared for *Journal of Information Security and Applications*) is in [`paper/`](paper): `main.tex`, `sections/`, `highlights.tex`. Build with `latexmk -pdf main.tex`.
 
 Main pipeline (each script writes its results to `runs/`):
 1. `scripts/download_lanl.py`, `scripts/prepare_lanl.py` — LANL 2015 to per-day parquet.
