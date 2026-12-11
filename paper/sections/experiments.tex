@@ -9,6 +9,7 @@ All results are means over five benchmark seeds (independent chain sets, entity 
   \item \emph{Per-account CUSUM} on $\lambda'$: accumulation without path structure.
   \item \emph{Euler} \citep{king2023euler}: GCN per hourly snapshot, GRU, temporal link prediction.
   \item \emph{TGN} \citep{rossi2020tgn}: memory, temporal attention and link prediction, on remote authentications merged per 10-minute host pair (about 33M events).
+  \item \emph{Rare-edge path count}: a rule-based path detector in the spirit of Latte \citep{liu2018latte} and Hopper \citep{ho2021hopper}. Each event scores $+1$ if it uses a rare edge (above the benign 99th percentile of user--host or host--process rarity) or switches credentials, and $-1$ otherwise, and the scores are accumulated along the same linked paths as Path-GLR, without calibration or extension cost.
   \item \emph{Path-GLR}: $\beta=\log 3$, $H=22$ days, $L=8$ (main) or $L=4$.
 \end{itemize}
 Euler and TGN are our reimplementations. On the real LANL red-team authentications, their published setting, they reach AUC 0.90 and 0.94, which confirms that they work. The published Euler figure (above 0.99) is higher; \citet{larroche2026fair} show that LANL scores of this family depend strongly on preprocessing and data leakage, and report 0.98 under a corrected protocol. The difference does not affect our conclusion: on quiet chains the gap to Path-GLR is two orders of magnitude in recall (Table~\ref{tab:main}), far more than a few points of AUC on loud events can explain.
@@ -34,6 +35,7 @@ Table~\ref{tab:main} shows the main comparison. The advantage is consistent acro
 \begin{itemize}
   \item \emph{At the budgets an analyst can sustain, path accumulation dominates.} At $B=10$, Path-GLR detects eight times as many chains as the best point detector, and at $B=100$ about 1.7 times as many. It also detects earlier: it catches 1.6 times as many chains before half of their steps have occurred. At $B=1000$ single links start to cross the threshold, and the methods converge.
   \item \emph{Per-account accumulation fails.} Accounts accumulate benign evidence quickly, and the CUSUM threshold then rises above any chain.
+  \item \emph{Path structure without calibration does not fit an analyst budget.} The rare-edge path count saturates: about 2{,}700 benign user-days per test day reach its maximal score, so no threshold yields 10, 100 or even 1000 alerting user-days per day. At that smallest achievable volume it detects 29.5$\pm$1.0\,\% of the chains, less than Path-GLR at $B=10$, a budget 270 times smaller. Linking events is necessary but not sufficient; calibrated evidence is what turns paths into a usable alert stream.
   \item \emph{Edge-level temporal graph models are nearly blind to quiet chains.} They rate familiar edges as likely, and most chain links are familiar.
   \item \emph{Deployable thresholds} (set on validation days) give the same picture: Path-GLR 36.4$\pm$2.2 / 44.6$\pm$2.5 / 50.4$\pm$1.6 vs.\ point ($\lambda'$) 5.2$\pm$0.8 / 22.1$\pm$1.2 / 53.3$\pm$1.2.
 \end{itemize}
