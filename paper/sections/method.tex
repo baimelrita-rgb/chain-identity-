@@ -6,6 +6,19 @@ Path-GLR has three parts:
   \item a conditional self-normalization, which turns $\lambda_i$ into a fair bet $\lambda'_i$ for every entity;
   \item a path statistic $W_i$, the best accumulated evidence over linked paths that end at $e_i$.
 \end{itemize}
+Figure~\ref{fig:arch} shows how these parts form an online detector, end to end.
+\begin{enumerate}
+  \item Every authentication or process start $e_i$ receives a log-evidence $\lambda_i$ from the point detector's rarity components, either through a learned likelihood ratio or through a label-free e-value (Section~\ref{sec:evidence}).
+  \item The evidence is corrected by the recent baseline of the event's account and hosts, so that chronically unusual entities do not accumulate benign evidence (Section~\ref{sec:selfnorm}).
+  \item A layered dynamic program extends, in constant time per layer, the best-scoring path that the event can continue through its account, its source host or a switched account, and returns the path statistic $W_i$ (Section~\ref{sec:path}).
+  \item When $W_i$ crosses the threshold $h_B$, the account's user-day raises an alert. The threshold is set on benign validation days so that about $B$ user-days alert per day.
+  \item Optionally, a second stage re-ranks the alerts with features of their recent alert history and passes the top $B$ per day, together with the linked path that produced them, to the analyst (Section~\ref{sec:triage}).
+\end{enumerate}
+All calibration uses benign days only, and the detector state is a few numbers per node and layer, so the pipeline runs in a single pass over the event stream.
+\begin{figure}[htbp]\centering
+\adjustbox{max width=\linewidth}{\input{figs/arch_overview}}
+\caption{End-to-end architecture of the detector. Solid arrows: online processing of each event; dashed arrows: parameters estimated offline on benign days. Numbers refer to the steps in Section~\ref{sec:method}.}\label{fig:arch}
+\end{figure}
 
 \subsection{Per-event evidence}\label{sec:evidence}
 
@@ -43,6 +56,11 @@ and the statistic is the generalized likelihood ratio over all paths, with CUSUM
   W_i = \max\big\{\Lambda(P) : P \text{ ends at } e_i,\ \Lambda(P_{1:j})>0 \ \forall j<m\big\}.
 \end{equation}
 The cost $\beta$ per extension is the log-prior of choosing a successor: a path that is extended pays for the multiplicity of paths it could have followed. We use $\beta=\log 3$, one choice among the three ways an event can continue a path (same account, switched account, reached host).
+Figure~\ref{fig:pathglr} illustrates the statistic on a four-step chain. No step crosses the point detector's threshold, but each step continues the path of the previous one, through the same account, the host it reached or the account it switched to, and the accumulated score crosses the path threshold at the fourth step.
+\begin{figure}[htbp]\centering
+\adjustbox{max width=\linewidth}{\input{figs/pathglr_example}}
+\caption{Path-GLR on a quiet four-step chain (illustrative values). Top: the events and the identity links between them, including a credential switch from U1 to U2. Bottom: the self-normalized evidence $\lambda'_i$ of each event stays below the point threshold $\tau_B$, while the path score $W_i$ (with extension cost $\beta=\log 3\approx 1.1$) crosses the path threshold $h_B$ at $e_4$.}\label{fig:pathglr}
+\end{figure}
 
 \paragraph{Layered dynamic program}
 $\Lambda$ is additive and the linkage rule depends only on the last event's entities. So $W_i$ can be computed exactly by keeping, for every node $n$ and layer $h<L$, the best score $M_h(n)$ of an $(h+1)$-event path whose last event \emph{exposes} $n$ (its account, its destination host or its switched-to account), together with that event's time $T_h(n)$:

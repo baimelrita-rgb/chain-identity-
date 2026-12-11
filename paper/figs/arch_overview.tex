@@ -1,0 +1,28 @@
+% Figure: end-to-end architecture of the detector
+\begin{tikzpicture}[
+  font=\footnotesize, >={Stealth[length=2mm]}, node distance=5mm and 5mm,
+  base/.style={rounded corners=2pt, align=center, text width=3.15cm, minimum height=2.15cm, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}, inner sep=3pt},
+  stage/.style={base, draw=blue!55!black, fill=blue!5},
+  io/.style={base, draw=black!60, fill=black!4},
+  off/.style={rounded corners=2pt, align=center, draw=orange!70!black, fill=orange!6, inner sep=4pt, execute at begin node={\hyphenpenalty=10000}},
+  num/.style={circle, fill=blue!55!black, text=white, inner sep=0.8pt, font=\scriptsize\bfseries},
+  flow/.style={->, thick, blue!55!black},
+  cal/.style={->, dashed, orange!70!black}]
+% row 1: left to right
+\node[io] (in) {\textbf{Event stream}\\[1pt] logons $u: a\to b$\\ process starts\\ in time order};
+\node[stage, right=of in] (ev) {\textbf{Evidence}\\[1pt] $\lambda_i$ per event:\\ learned LLR or\\ label-free e-value};
+\node[stage, right=of ev] (sn) {\textbf{Self-normalization}\\[1pt] $\lambda'_i$: subtract the\\ entity baseline};
+\node[stage, right=of sn] (dp) {\textbf{Path-GLR}\\[1pt] extend the best\\ linked path, $W_i$\\ $O(L)$ per event};
+% row 2: right to left
+\node[stage, below=of dp] (al) {\textbf{Alerting}\\[1pt] user-day alerts\\ when $W_i \ge h_B$};
+\node[stage, below=of sn] (tr) {\textbf{Triage}\\[1pt] re-rank alerts by\\ recent alert history};
+\node[io, below=of ev] (an) {\textbf{Analyst}\\[1pt] top $B$ user-days\\ per day, with\\ the linked path};
+\foreach \n/\k in {ev/1, sn/2, dp/3, al/4, tr/5} \node[num] at ([xshift=2pt,yshift=-2pt]\n.north west) {\k};
+\draw[flow] (in) -- (ev); \draw[flow] (ev) -- (sn); \draw[flow] (sn) -- (dp);
+\draw[flow] (dp) -- (al); \draw[flow] (al) -- (tr); \draw[flow] (tr) -- (an);
+% offline calibration
+\node[off, above=8mm of $(ev.north)!0.5!(dp.north)$, text width=11.2cm] (cal) {\textbf{Offline calibration on benign days only}\\ entity baselines and reference scores (training days), thresholds $h_B$ (validation days)};
+\draw[cal] (cal.south -| ev.north) -- (ev.north);
+\draw[cal] (cal.south -| sn.north) -- (sn.north);
+\draw[cal] (cal.east) -| ([xshift=4mm]al.east) -- (al.east);
+\end{tikzpicture}

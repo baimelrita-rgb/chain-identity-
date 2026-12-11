@@ -16,9 +16,9 @@ Euler and TGN are our reimplementations. On the real LANL red-team authenticatio
 \paragraph{Go/no-go pilot} Under the isolated, attributable protocol, per-entity accumulation of point scores (decayed sums per account, source or destination) added no recall over the point detector: 0.3/9.5/36\,\% at $B=10/100/1000$. An oracle that knows each chain's path and sums its surprisal over an i.i.d.\ null shows 18--36\,\% headroom. Accumulation helps only if it is restricted to the right paths and calibrated per entity, which is what Path-GLR is designed to do.
 
 \subsection{Main results}\label{sec:exp-main}
-\begin{table}[t]\centering\small
+\begin{table}[htbp]\centering\small
 \caption{Test chain recall (\%) at equal false alarms ($B$ benign alerting user-days per test day). DPR, recall@50\% (R@50) and decoy recall at $B=100$. Mean $\pm$ 95\% CI over 5 seeds.}\label{tab:main}
-\begin{tabular}{lcccccc}\toprule
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{lcccccc}\toprule
 Method & $B=10$ & $B=100$ & $B=1000$ & DPR & R@50 & Decoy \\\midrule
 Euler & 0.2$\pm$0.1 & 1.5$\pm$0.4 & 7.3$\pm$0.8 & 0.49 & -- & 0.7 \\
 TGN & 0.2$\pm$0.3 & 1.3$\pm$1.3 & 11.9$\pm$3.1 & 0.47 & -- & 1.0 \\
@@ -27,7 +27,7 @@ Point ($\lambda'$) & 3.4$\pm$0.3 & 24.4$\pm$1.1 & 53.2$\pm$1.2 & 0.59 & 10.9 & 1
 Per-account CUSUM & 0.1$\pm$0.1 & 1.0$\pm$0.4 & 33.7$\pm$2.4 & 0.70 & 0.2 & 0.4 \\
 \textbf{Path-GLR} ($L=8$) & \textbf{27.4$\pm$7.5} & 40.9$\pm$3.7 & 54.0$\pm$1.0 & 0.59 & 17.6 & 15.7 \\
 Path-GLR ($L=4$) & 20.1$\pm$2.3 & \textbf{43.3$\pm$1.8} & \textbf{56.6$\pm$0.9} & 0.59 & \textbf{18.7} & 16.3 \\
-\bottomrule\end{tabular}
+\bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 
 Table~\ref{tab:main} shows the main comparison.
@@ -39,27 +39,15 @@ Table~\ref{tab:main} shows the main comparison.
 \end{itemize}
 
 \paragraph{Threshold stationarity} A fixed alert threshold is deployable only if the daily score distribution of benign traffic does not drift. Figure~\ref{fig:thr} plots, for each day of seed~1, the $B$-th largest benign user-day score, i.e.\ the threshold that would have produced exactly $B$ alerts that day. After a warm-up of about six days, while the 22-day window and the self-normalization statistics fill, the Path-GLR threshold is nearly flat: its coefficient of variation over days 8--58 is 2.0\,\%, 2.5\,\% and 4.9\,\% at $B=10$, 100 and 1000. The raw point detector varies far more, 9.7\,\%, 14.1\,\% and 32.4\,\%, with clear weekly dips. Self-normalized accumulation therefore makes the alert volume more predictable, which is why validation-set thresholds transfer to the test days.
-\begin{figure}[t]\centering
-\begin{tikzpicture}
-\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.6cm},width=0.47\linewidth,height=4.2cm,xlabel={Day},xmin=1,xmax=58,tick label style={font=\footnotesize},label style={font=\footnotesize},title style={font=\small},legend style={font=\scriptsize,draw=none,fill=none},legend pos=south east,every axis plot/.append style={thick}]
-\nextgroupplot[title={Path-GLR ($L=8$)},ylabel={Daily threshold}]
-\addplot[color=blue!80!black] table[x=day,y=b10]{figs/thr_pglr.dat};
-\addplot[color=blue!50] table[x=day,y=b100]{figs/thr_pglr.dat};
-\addplot[color=blue!25] table[x=day,y=b1000]{figs/thr_pglr.dat};
-\legend{$B=10$,$B=100$,$B=1000$}
-\nextgroupplot[title={Point detector (raw $\lambda$)}]
-\addplot[color=blue!80!black] table[x=day,y=b10]{figs/thr_point.dat};
-\addplot[color=blue!50] table[x=day,y=b100]{figs/thr_point.dat};
-\addplot[color=blue!25] table[x=day,y=b1000]{figs/thr_point.dat};
-\end{groupplot}
-\end{tikzpicture}
+\begin{figure}[htbp]\centering
+\input{figs/thr_stationarity}
 \caption{Daily alert threshold (the $B$-th largest benign user-day score) over the 58 days, seed~1. Path-GLR is stable after warm-up; the point detector drifts and dips on weekends.}\label{fig:thr}
 \end{figure}
 
 \subsection{When does path accumulation help?}\label{sec:exp-breakdown}
-\begin{table}[t]\centering\small
+\begin{table}[htbp]\centering\small
 \caption{Recall (\%) at $B=10$ and $B=100$ by chain property, Path-GLR vs.\ point ($\lambda'$), 5 seeds.}\label{tab:breakdown}
-\begin{tabular}{llcccc}\toprule
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{llcccc}\toprule
 & & \multicolumn{2}{c}{$B=10$} & \multicolumn{2}{c}{$B=100$} \\
 Factor & Value & Path-GLR & Point & Path-GLR & Point \\\midrule
 Template & seen in train & 27.4 & 3.4 & 40.6 & 23.2 \\
@@ -75,7 +63,7 @@ Familiar moves & 0\% & 12.0 & 3.0 & 22.8 & 29.5 \\
  & 100\% & 35.3 & 3.9 & 51.5 & 19.2 \\\midrule
 Identity switch & no & 22.7 & 2.3 & -- & -- \\
  & yes & 36.7 & 5.5 & -- & -- \\
-\bottomrule\end{tabular}
+\bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 
 Table~\ref{tab:breakdown} breaks recall down by chain property.
@@ -88,11 +76,11 @@ Table~\ref{tab:breakdown} breaks recall down by chain property.
 
 \subsection{Ablations}\label{sec:exp-ablation}
 Table~\ref{tab:ablation} removes or varies one ingredient at a time (benchmark v3, five seeds, equal false alarms).
-\begin{table}[t]\centering\small
-\caption{Ablations: test chain recall (\%) at equal false alarms, mean $\pm$ s.d.\ over 5 seeds. $\alpha$: count-based branching cost; $\beta$: write cost per extension.}\label{tab:ablation}
-\begin{tabular}{lccc}\toprule
+\begin{table}[htbp]\centering\small
+\caption{Ablations: test chain recall (\%) at equal false alarms, mean $\pm$ s.d.\ over 5 seeds. Full model: $L=8$, $\alpha=0$, $\beta=\log 3$, self-normalized. $\alpha$: count-based branching cost; $\beta$: write cost per extension.}\label{tab:ablation}
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{lccc}\toprule
 Variant & $B=10$ & $B=100$ & $B=1000$ \\\midrule
-Path-GLR ($L=8$, $\alpha=0$, $\beta=\log 3$, self-normalized) & 27.4$\pm$6.0 & 40.9$\pm$3.0 & 54.0$\pm$0.8 \\\midrule
+Path-GLR (full) & 27.4$\pm$6.0 & 40.9$\pm$3.0 & 54.0$\pm$0.8 \\\midrule
 \quad without self-normalization & 5.4$\pm$5.7 & 18.6$\pm$10.3 & 53.1$\pm$5.7 \\
 \quad without self-normalization, $\alpha=1$ & 0.2$\pm$0.1 & 1.4$\pm$0.2 & 10.3$\pm$0.8 \\
 \quad $\alpha=0.25$ & 3.6$\pm$1.9 & 12.2$\pm$3.2 & 42.7$\pm$1.4 \\
@@ -103,34 +91,34 @@ Path-GLR ($L=8$, $\alpha=0$, $\beta=\log 3$, self-normalized) & 27.4$\pm$6.0 & 4
 \quad $L=4$ & 20.1$\pm$1.9 & 43.3$\pm$1.4 & 56.6$\pm$0.8 \\\midrule
 point detector ($\lambda'$, self-normalized) & 3.4$\pm$0.3 & 24.4$\pm$0.9 & 53.2$\pm$0.9 \\
 point detector (raw $\lambda$) & 1.3$\pm$0.4 & 18.3$\pm$6.3 & 53.7$\pm$1.2 \\
-\bottomrule\end{tabular}
+\bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 \begin{itemize}
   \item \emph{Self-normalization is essential.} Without it, recall at $B=10$ falls from 27.4\,\% to 5.4\,\% (2.2--15.6\,\% across seeds), because benign paths through chronically unusual entities take the whole budget.
   \item \emph{A count-based branching cost} ($\alpha>0$) is harmful. Busy nodes receive many benign events between two chain steps, so the cost charges quiet chains precisely where they hide. Already $\alpha=0.25$ removes most of the gain.
   \item \emph{The write cost} $\beta$ matters little between 0 and $\log 3$ (the difference is within one standard deviation), and $\beta=2$ is worse. We keep $\beta=\log 3$, which was selected on validation days.
   \item \emph{Path length}: $L=4$ is better at $B\ge 100$, and $L=8$ at $B=10$, where long chains matter most.
-  \item \emph{Authentication only} (seed 0): Path-GLR 19.9/32.5/42.3 vs.\ point 1.3/15.2/40.1. The advantage does not depend on the process stream.
+  \item \emph{Authentication only} (seed 0): Path-GLR detects 19.9, 32.5 and 42.3\,\% at $B=10$, 100 and 1000, against 1.3, 15.2 and 40.1\,\% for the point detector. The advantage does not depend on the process stream.
 \end{itemize}
 
 \paragraph{Label-free evidence} Table~\ref{tab:labelfree} replaces the learned evidence by e-value calibrators of the point detector's benign $p$-values, either of the sum score or averaged over the rarity components (an average of e-values is an e-value). No attack label is used.
-\begin{table}[t]\centering\small
+\begin{table}[htbp]\centering\small
 \caption{Label-free evidence (component e-values): test chain recall (\%) at equal false alarms, mean $\pm$ 95\% CI over 5 seeds; learned evidence for reference.}\label{tab:labelfree}
-\begin{tabular}{llccc}\toprule
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{llccc}\toprule
 Evidence & Method & $B=10$ & $B=100$ & $B=1000$ \\\midrule
 component e-values & point (raw) & 0.4$\pm$0.3 & 3.0$\pm$0.7 & 49.0$\pm$1.4 \\
  & point ($\lambda'$) & 0.2$\pm$0.2 & 4.4$\pm$0.2 & 37.0$\pm$1.5 \\
  & Path-GLR ($L=4$) & 1.4$\pm$0.3 & 13.7$\pm$2.0 & 39.7$\pm$2.1 \\
  & Path-GLR ($L=8$) & \textbf{3.9$\pm$0.8} & \textbf{21.2$\pm$1.1} & 45.9$\pm$0.6 \\\midrule
 learned & Path-GLR ($L=8$) & 27.4$\pm$7.5 & 40.9$\pm$3.7 & 54.0$\pm$1.0 \\
-\bottomrule\end{tabular}
+\bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 Path accumulation keeps a large relative gain without labels, consistently over five seeds: about ten times the point detector's recall at $B=10$ and five times at $B=100$. At $B=1000$ the raw point detector is slightly better (49.0 vs.\ 45.9\,\%). The absolute level, however, comes largely from the learned evidence, which knows which rarity components matter for attacks. The label-free variant is the conservative deployment option when no attack data exist, and it carries the formal guarantee of Section~\ref{sec:path}.
 
 \subsection{Post-alert triage}\label{sec:exp-triage}
-\begin{table}[t]\centering\small
+\begin{table}[htbp]\centering\small
 \caption{Two-stage detection at equal false alarms (5 seeds). Stage 1 runs at $10B$ alerts per day, and stage 2 passes $B$ per day. Noisy chains touch an account or host that alerted in the 28 days before the chain started.}\label{tab:triage}
-\begin{tabular}{llcccc}\toprule
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{llcccc}\toprule
 $B$ & Stage 2 & All & Noisy & Quiet & Decoy \\\midrule
 10 & Path-GLR alone ($K=1$) & 27.5$\pm$7.5 & 23.2 & 27.2 & 10.0 \\
 10 & first crossing, no triage & 30.7$\pm$3.5 & 33.4 & 30.2 & 11.2 \\
@@ -140,7 +128,7 @@ $B$ & Stage 2 & All & Noisy & Quiet & Decoy \\\midrule
 100 & first crossing, no triage & 40.1$\pm$3.8 & 43.1 & 35.8 & 15.7 \\
 100 & rule: novelty first & 35.3$\pm$2.3 & 27.7 & 42.7 & 15.4 \\
 100 & \textbf{learned triage} & \textbf{57.8$\pm$0.9} & \textbf{61.6} & 52.8 & 26.3 \\
-\bottomrule\end{tabular}
+\bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 
 Benign stage-1 alerts are dominated by recurrence. On seed 0 at $B=10$, 61\% come from accounts that alerted in the previous four weeks, and 95\% reach a destination that already alerted, against 16\% and 1\% of chain alerts. Table~\ref{tab:triage} shows the consequences.
@@ -153,16 +141,16 @@ Deployable stage-2 thresholds drift (4 validation days), so calibration over a r
 \paragraph{Why not an LLM?} LANL entities are anonymized identifiers (U123, C456, P789), so a language model would have no semantic content to reason over. Its testable equivalent here is the structured triage above. Language models are promising for explaining a detected path to an analyst, which we leave to future work.
 
 \subsection{Validation on real attacks: loud and quiet adversaries}\label{sec:exp-redteam}
-\begin{table}[t]\centering\small
+\begin{table}[htbp]\centering\small
 \caption{Quiet injected chains vs.\ the real LANL red team (share of 181 attacked user-days that alert), equal false alarms, 5 seeds. The union runs both detectors with $B/2$ each.}\label{tab:redteam}
-\begin{tabular}{lcccccc}\toprule
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{lcccccc}\toprule
 & \multicolumn{3}{c}{Quiet chains} & \multicolumn{3}{c}{Red-team user-days} \\
 Method & 10 & 100 & 1000 & 10 & 100 & 1000 \\\midrule
 Point ($\lambda$ raw) & 1.3 & 18.3 & 53.7 & \textbf{6.3} & \textbf{20.2} & \textbf{77.7} \\
 Point ($\lambda'$) & 3.4 & 24.4 & 53.2 & 0.9 & 4.4 & 44.8 \\
 Path-GLR & \textbf{27.4} & 40.9 & 54.0 & 0.7 & 6.2 & 51.6 \\
 Union (point raw + Path-GLR) & 22.6 & \textbf{41.4} & \textbf{61.8} & 2.1 & 15.4 & 74.9 \\
-\bottomrule\end{tabular}
+\bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 The LANL red team is the opposite of our threat model. It works from a few source hosts and repeats strongly anomalous logons. On it the raw point detector is the best single detector, and Path-GLR is weak (Table~\ref{tab:redteam}). The cause is the conditional self-normalization. A host that keeps producing anomalous events is learned to be ``always unusual'' and is discounted, which is exactly what removes benign noise in the quiet setting. Capping each event's contribution to the entity baseline does not resolve this tension. On seed 1 it improves quiet-chain recall (33.7/43.0/60.5\%) but lowers red-team recall further.
 
@@ -170,9 +158,9 @@ Loud and quiet adversaries therefore call for different statistics, and a deploy
 
 \subsection{Adaptive adversary: breaking the path}\label{sec:exp-adaptive}
 An adversary who knows Path-GLR can deny it the links it accumulates over. We simulate this worst case on seeds 0--2. Before each step, with probability $p$, the attacker switches to a fresh compromised identity on fresh hosts that share no entity with the earlier steps. Each chain is split into segments, and the user and host nodes of every segment after the first are mapped to other, randomly chosen real users and hosts. The per-event evidence is unchanged, so the experiment isolates the value of linking.
-\begin{table}[t]\centering\small
+\begin{table}[htbp]\centering\small
 \caption{Path-breaking adversary: test chain recall (\%) at equal false alarms, mean $\pm$ s.d.\ over 3 seeds. $p$ is the probability of breaking the path before a step.}\label{tab:adaptive}
-\begin{tabular}{llccc}\toprule
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{llccc}\toprule
 $p$ & Method & $B=10$ & $B=100$ & $B=1000$ \\\midrule
 0 & point (raw $\lambda$) & 1.2$\pm$0.4 & 15.9$\pm$5.5 & 53.3$\pm$1.5 \\
  & Path-GLR ($L=8$) & 30.7$\pm$2.8 & 39.8$\pm$3.5 & 53.7$\pm$0.9 \\
@@ -183,25 +171,26 @@ $p$ & Method & $B=10$ & $B=100$ & $B=1000$ \\\midrule
 1 & point (raw $\lambda$) & 1.1$\pm$0.4 & 16.1$\pm$5.5 & 56.2$\pm$0.8 \\
  & Path-GLR ($L=8$) & 4.7$\pm$0.2 & 7.1$\pm$0.2 & 22.8$\pm$1.0 \\
  & union (half budget each) & 4.7$\pm$0.4 & 13.5$\pm$1.5 & 48.2$\pm$1.3 \\
-\end{tabular}
+\end{tabular}\end{adjustbox}
 \end{table}
 Table~\ref{tab:adaptive} shows that breaking half of the links removes most of the gain. Path-GLR still detects ten times as many chains as point detection at $B=10$, because the remaining linked segments accumulate. At larger budgets it falls below the point detector: its threshold is set by benign \emph{paths}, so an isolated step must be more extreme to cross it than the point detector's threshold. When every link is broken ($p=1$), Path-GLR keeps only a marginal edge at $B=10$ and loses clearly at larger budgets. The two-detector union is the robust operating point. At $p=0.5$ it stays within about three points of the better of the two detectors at every budget (11.0/21.1/52.1\,\%) and beats both at $B=100$, and at $p=1$ it gives up 8 points to point detection at $B=1000$ in exchange for 27 points at $B=10$ when the attacker does not break paths. Path breaking is therefore an effective evasion, but it is not free. The attacker must hold an independent credential and foothold for every unlinked segment, and cannot reuse the access gained in one step for the next, which is the very purpose of lateral movement. Running Path-GLR together with a point detector bounds the loss.
 
 \subsection{Real-attack validation on DARPA OpTC}\label{sec:exp-optc}
-The LANL red team is a single loud intrusion. As an independent real-data test, we use the DARPA Operationally Transparent Cyber (OpTC) dataset: ten days of endpoint telemetry from about 600 Windows hosts, with a red-team campaign on the last three days. We use the corrected release of the dataset (Inria, doi:10.57745/UXCWOC) and the event-level labels of \citet{nikulshin2024optc}. The campaign is a genuine multi-day, multi-host chain with credential switches. An initial account (\texttt{zleazer}) is followed by \texttt{Administrator}, then by the stolen accounts of regular users (\texttt{bantonio}, \texttt{sysadmin}, \texttt{rsantilli}, \texttt{dcoombes}), including a mass spread to about 500 hosts on the second day.
+The LANL red team is a single loud intrusion. As an independent real-data test, we use the DARPA Operationally Transparent Cyber (OpTC) dataset: ten days of endpoint telemetry from about 600 Windows hosts, with a red-team campaign on the last three days. We use the corrected release of the dataset (Inria, \url{https://doi.org/10.57745/UXCWOC}) and the event-level labels of \citet{nikulshin2024optc}. The campaign is a genuine multi-day, multi-host chain with credential switches. An initial account (\texttt{zleazer}) is followed by \texttt{Administrator}, then by the stolen accounts of regular users (\texttt{bantonio}, \texttt{sysadmin}, \texttt{rsantilli}, \texttt{dcoombes}), including a mass spread to about 500 hosts on the second day.
 
 \paragraph{Protocol} We stream the 940\,GB release once and keep the identity-level events: logon sessions of domain users, with the source host resolved from the session's address, and process starts of domain users. Network flows in OpTC are attributed to system processes and carry no user, so they are not used. The same causal rarity detectors, label-free evidence and Path-GLR engine as on LANL run unchanged. No model sees an attack label: days 1--3 are warm-up, days 4--5 calibrate the label-free evidence, days 6--7 set deployable thresholds, and days 8--10 are the test. We report equal-false-alarm thresholds set on the benign test user-days, at budgets of 1, 3 and 10 alerting user-days per day out of about 600 users. The 887 matched red-team events (process starts and the red user's sessions on the affected hosts) are treated as one chain under the isolated, attributable protocol of Section~\ref{sec:protocol}. Because a single campaign gives only 11 red-team user-days, we report all 12 combinations of evidence variant (sum-score or component e-values), budget, and warm-up length (four days, or one day with days 1--3 removed), rather than one selected setting.
-\begin{table}[t]\centering\small
+\begin{table}[htbp]\centering\small
 \caption{DARPA OpTC red-team campaign, label-free evidence, equal false alarms. Summary over 12 settings (2 evidence variants $\times$ 3 budgets $\times$ 2 warm-up lengths). DPR: fraction of the campaign's events that occurred before its first attributable alert (lower is earlier).}\label{tab:optc}
-\begin{tabular}{lcccc}\toprule
-Method & campaign detected & median DPR & red user-days (attrib.) & red user-days (any crossing) \\\midrule
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{lcccc}\toprule
+ & Campaign & Median & \multicolumn{2}{c}{Red user-days detected} \\\cmidrule(l){4-5}
+Method & detected & DPR & attributable & any crossing \\\midrule
 point (raw) & 9/12 & 0.69 & 12.9\,\% & 39.4\,\% \\
 point ($\lambda'$) & 8/12 & 0.69 & 7.6\,\% & 28.8\,\% \\
 user-CUSUM & 5/12 & 0.67 & 9.1\,\% & 25.0\,\% \\
 Path-GLR ($L=4$) & 11/12 & 0.60 & 21.2\,\% & 50.8\,\% \\
 Path-GLR ($L=8$) & \textbf{12/12} & \textbf{0.01} & \textbf{43.9\,\%} & \textbf{68.2\,\%} \\
 union (half budget each) & 11/12 & 0.30 & 32.6\,\% & -- \\
-\bottomrule\end{tabular}
+\bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 
 \paragraph{Results} Table~\ref{tab:optc} summarizes the 12 settings. Path-GLR with $L=8$ detects the campaign in all of them. Its median first attributable alert comes after 1\,\% of the campaign's events; in half of the settings it fires within minutes of the first malicious process start. The point detectors need about 70\,\% of the campaign before their first attributable alert. Path-GLR covers more red-team user-days than the raw point detector in 9 of the 12 settings, ties in 2 and loses in 1, and alerts earlier in 10 of 12. The gain is larger with the sum-score e-value than with component e-values. With full warm-up and component e-values, Path-GLR is on par with the point detector at $B\ge 3$. The paths are long: $L=4$ is clearly weaker than $L=8$, as the campaign spans many hosts and identities.

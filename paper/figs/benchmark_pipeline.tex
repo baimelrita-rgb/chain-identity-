@@ -1,0 +1,17 @@
+% Figure: benchmark construction and evaluation protocol
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=2mm]}, node distance=5mm and 5mm,
+  base/.style={rounded corners=2pt, align=center, text width=3.15cm, minimum height=2.15cm, execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}, inner sep=3pt},
+  box/.style={base, draw=blue!55!black, fill=blue!5},
+  ev/.style={base, draw=green!40!black, fill=green!6},
+  flow/.style={->, thick, blue!55!black}]
+\node[box] (a) {\textbf{Attack flows}\\[1pt] documented\\ intrusions (CTID)\\ ATT\&CK v20.1};
+\node[box, right=of a] (b) {\textbf{Templates}\\[1pt] LANL-observable\\ technique sequences\\ (12, 3 held out)};
+\node[box, right=of b] (c) {\textbf{Chain sampling}\\[1pt] 3--8 steps,\\ gaps 6\,h -- 21 days,\\ path familiarity};
+\node[box, right=of c] (d) {\textbf{Replay}\\ \textbf{injection}\\[1pt] real behaviour of\\ the compromised\\ account};
+\node[ev, below=of d] (e) {\textbf{Realism tests}\\[1pt] discriminator AUC\\ per event kind};
+\node[ev, below=of c] (f) {\textbf{Isolated scoring}\\[1pt] each chain alone\\ in a shadow copy\\ of the benign state};
+\node[ev, below=of b] (g) {\textbf{Attribution}\\[1pt] only alerts that\\ the chain caused\\ count};
+\node[ev, below=of a] (h) {\textbf{Metrics}\\[1pt] recall at budget $B$,\\ DPR, recall@50\,\%,\\ decoy recall};
+\draw[flow] (a)--(b); \draw[flow] (b)--(c); \draw[flow] (c)--(d); \draw[flow] (d)--(e);
+\draw[flow, green!40!black] (e)--(f); \draw[flow, green!40!black] (f)--(g); \draw[flow, green!40!black] (g)--(h);
+\end{tikzpicture}

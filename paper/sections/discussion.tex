@@ -1,11 +1,12 @@
 \section{Discussion and limitations}\label{sec:discussion}
 
-\paragraph{Synthetic chains} Our chains are injected, not observed. We mitigate this in four ways:
+\paragraph{Synthetic chains} Our chains are injected, not observed. We mitigate this in five ways:
 \begin{itemize}
   \item the replay principle;
   \item realism tests, reported per event kind including their residual artefacts;
   \item a label-free variant that cannot learn the generator;
-  \item a validation on the real LANL red team.
+  \item a validation on the real LANL red team;
+  \item a validation on the real DARPA OpTC campaign.
 \end{itemize}
 Real quiet campaigns, which would be the decisive test, are scarce in public data. The OpTC campaign (Section~\ref{sec:exp-optc}) is a real multi-day intrusion with credential switches and supports our findings, but it is a single campaign with 11 red-team user-days.
 
@@ -24,4 +25,4 @@ Path-GLR implements this as an exactly computable sequential likelihood-ratio st
 
 The same calibration that suppresses benign noise also discounts a persistent, loud attacker. Quiet and loud adversaries therefore call for complementary detectors, and a budget-split union is a simple and effective operating point.
 
-We release the replay-based chain-injection benchmark, its isolated and attributable protocol, and the DPR metric (\url{https://github.com/baimelrita-rgb/chain-identity-}), so that future detectors are evaluated on the adversary that matters rather than only on the one that is easy to see. Validation on real quiet campaigns, change-aware normalization and time-based branching priors are the most important next steps.
+We release the replay-based chain-injection benchmark, its isolated and attributable protocol, and the DPR metric (\url{https://github.com/baimelrita-rgb/chain-identity-}), so that future detectors are evaluated on the adversary that matters rather than only on the one that is easy to see. Validation on further real quiet campaigns, change-aware normalization and time-based branching priors are the most important next steps.

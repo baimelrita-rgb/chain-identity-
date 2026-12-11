@@ -1,0 +1,33 @@
+% Figure: Path-GLR accumulates sub-threshold evidence along a linked path (illustrative values)
+\begin{tikzpicture}[font=\footnotesize, >={Stealth[length=2mm]},
+  acc/.style={circle, draw=blue!55!black, fill=blue!8, minimum size=8mm, inner sep=0pt},
+  host/.style={rectangle, rounded corners=1pt, draw=black!65, fill=black!5, minimum width=9mm, minimum height=6.5mm, inner sep=0pt},
+  ev/.style={->, thick, red!65!black}, lab/.style={font=\scriptsize, text=red!65!black}]
+% ---- identity graph (top)
+\node[host] (c1) at (0,0) {C1};
+\node[host] (c2) at (5,0) {C2};
+\node[host] (c3) at (10,0) {C3};
+\node[acc] (u1) at (1.2,1.8) {U1};
+\node[acc] (u2) at (7.5,1.8) {U2};
+\draw[ev] (u1) -- node[lab, left=2pt, align=right]{$e_1$ (day 1)\\ discovery process} (c1);
+\draw[ev] (c1) -- node[lab, below=3pt, align=center]{$e_2$ (day 2)\\ U1 logs on C1$\to$C2} (c2);
+\draw[ev] (c2) -- node[lab, left=3pt, align=right]{$e_3$ (day 4)\\ credential switch} (u2);
+\draw[ev] (c2) -- node[lab, below=3pt, align=center]{$e_4$ (day 6)\\ U2 logs on C2$\to$C3} (c3);
+\node[font=\bfseries\footnotesize, anchor=west] at (-0.6,2.7) {(a) linked events in the identity graph};
+% ---- scores (bottom)
+\begin{scope}[yshift=-6.4cm, x=2.1cm, y=0.5cm]
+  \node[font=\bfseries\footnotesize, anchor=west] at (-0.29,8.6) {(b) per-event evidence and path score};
+  \draw[->] (0.4,0) -- (4.6,0);
+  \draw[->] (0.4,0) -- (0.4,7.4) node[above]{score};
+  \foreach \i/\v in {1/2.0, 2/2.4, 3/2.2, 4/2.6} {
+    \fill[blue!35] (\i-0.22,0) rectangle (\i-0.02,\v);
+    \node[below] at (\i,0) {$e_\i$};
+  }
+  \draw[thick, red!65!black] plot[mark=*, mark size=1.6pt] coordinates {(1.1,2.0) (2.1,3.3) (3.1,4.4) (4.1,5.9)};
+  \draw[dashed, blue!60!black] (0.4,3.5) -- (4.5,3.5) node[right, font=\scriptsize]{point threshold $\tau_B$};
+  \draw[dashed, red!65!black] (0.4,5.0) -- (4.5,5.0) node[right, font=\scriptsize]{path threshold $h_B$};
+  \node[font=\scriptsize\bfseries, red!65!black, anchor=south] at (4.1,6.1) {alert};
+  \fill[blue!35] (0.6,-2.0) rectangle (0.75,-1.6); \node[anchor=west, font=\scriptsize] at (0.78,-1.8) {evidence $\lambda'_i$ of each event};
+  \draw[thick, red!65!black] (2.55,-1.8) -- (2.8,-1.8); \node[anchor=west, font=\scriptsize] at (2.83,-1.8) {path score $W_i = W_{i-1}+\lambda'_i-\beta$};
+\end{scope}
+\end{tikzpicture}

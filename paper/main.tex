@@ -1,8 +1,16 @@
 \documentclass[preprint,12pt,authoryear]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{pgfplots}\pgfplotsset{compat=1.18}\usepgfplotslibrary{groupplots}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{adjustbox}
+\usepackage{float}
+\usepackage{flafter}
+\usepackage{xurl}
 \usepackage{xcolor}
 \usepackage[switch]{lineno}\linenumbers % line numbers for review
 \usepackage[hidelinks]{hyperref}
@@ -47,6 +55,7 @@ lateral movement \sep sequential hypothesis testing \sep e-values \sep temporal 
 \input{sections/declarations}
 
 \appendix
+\setcounter{table}{0}\setcounter{figure}{0}\renewcommand{\theHtable}{A.\arabic{table}}\renewcommand{\theHfigure}{A.\arabic{figure}}
 \input{sections/appendix}
 
 \bibliographystyle{elsarticle-harv}
