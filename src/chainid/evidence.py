@@ -104,3 +104,28 @@ class ComponentPValueEvidence(PValueEvidence):
             p = (1.0 + len(ref) - np.searchsorted(ref, s, side="left")) / (len(ref) + 1.0)
             es.append(self.kappa * p ** (self.kappa - 1.0))
         return np.log(np.mean(es, axis=0))
+
+
+class RareEdgeRuleEvidence:
+    """Rule-based path baseline in the spirit of Latte (Liu et al., 2018) and Hopper (Ho et al., 2021).
+
+    No likelihood ratio and no calibration: an event scores +1 if it uses a rare edge (user->host logon or
+    host->process start above the benign q-quantile of its rarity) or switches credentials, and -1 otherwise.
+    Accumulated along linked paths without self-normalization or extension cost, the path statistic counts
+    the rare steps of a login path net of ordinary ones, which is how these systems rank suspicious paths.
+    """
+
+    RARE = {"auth": "s_uh", "proc": "s_hp"}
+
+    def __init__(self, q: float = 0.99):
+        self.q, self.thr = q, {}
+
+    def fit_benign(self, kind: str, df: pd.DataFrame) -> "RareEdgeRuleEvidence":
+        self.thr[kind] = float(np.quantile(df[self.RARE[kind]].to_numpy(dtype=np.float64), self.q))
+        return self
+
+    def llr(self, kind: str, df: pd.DataFrame) -> np.ndarray:
+        rare = df[self.RARE[kind]].to_numpy(dtype=np.float64) >= self.thr[kind]
+        if kind == "auth" and "cred_switch" in df:
+            rare = rare | (df["cred_switch"].fillna(0).to_numpy(dtype=np.float64) > 0)
+        return np.where(rare, 1.0, -1.0)

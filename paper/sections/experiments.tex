@@ -11,9 +11,9 @@ All results are means over five benchmark seeds (independent chain sets, entity 
   \item \emph{TGN} \citep{rossi2020tgn}: memory, temporal attention and link prediction, on remote authentications merged per 10-minute host pair (about 33M events).
   \item \emph{Path-GLR}: $\beta=\log 3$, $H=22$ days, $L=8$ (main) or $L=4$.
 \end{itemize}
-Euler and TGN are our reimplementations. On the real LANL red-team authentications, their published setting, they reach AUC 0.90 and 0.94, which confirms that they work.
+Euler and TGN are our reimplementations. On the real LANL red-team authentications, their published setting, they reach AUC 0.90 and 0.94, which confirms that they work. The published Euler figure (above 0.99) is higher; \citet{larroche2026fair} show that LANL scores of this family depend strongly on preprocessing and data leakage, and report 0.98 under a corrected protocol. The difference does not affect our conclusion: on quiet chains the gap to Path-GLR is two orders of magnitude in recall (Table~\ref{tab:main}), far more than a few points of AUC on loud events can explain.
 
-\paragraph{Go/no-go pilot} Under the isolated, attributable protocol, per-entity accumulation of point scores (decayed sums per account, source or destination) added no recall over the point detector: 0.3/9.5/36\,\% at $B=10/100/1000$. An oracle that knows each chain's path and sums its surprisal over an i.i.d.\ null shows 18--36\,\% headroom. Accumulation helps only if it is restricted to the right paths and calibrated per entity, which is what Path-GLR is designed to do.
+A pilot study under the same protocol (\ref{app:extra}) showed that per-entity accumulation without path structure adds no recall over point detection.
 
 \subsection{Main results}\label{sec:exp-main}
 \begin{table}[htbp]\centering\small
@@ -30,7 +30,7 @@ Path-GLR ($L=4$) & 20.1$\pm$2.3 & \textbf{43.3$\pm$1.8} & \textbf{56.6$\pm$0.9} 
 \bottomrule\end{tabular}\end{adjustbox}
 \end{table}
 
-Table~\ref{tab:main} shows the main comparison.
+Table~\ref{tab:main} shows the main comparison. The advantage is consistent across benchmark seeds: in every seed, Path-GLR detects between 4.6 and 10.9 times as many chains at $B=10$ as the better of the two point detectors.
 \begin{itemize}
   \item \emph{At the budgets an analyst can sustain, path accumulation dominates.} At $B=10$, Path-GLR detects eight times as many chains as the best point detector, and at $B=100$ about 1.7 times as many. It also detects earlier: it catches 1.6 times as many chains before half of their steps have occurred. At $B=1000$ single links start to cross the threshold, and the methods converge.
   \item \emph{Per-account accumulation fails.} Accounts accumulate benign evidence quickly, and the CUSUM threshold then rises above any chain.
@@ -138,7 +138,6 @@ Benign stage-1 alerts are dominated by recurrence. On seed 0 at $B=10$, 61\% com
 \end{itemize}
 Deployable stage-2 thresholds drift (4 validation days), so calibration over a rolling window is needed in practice.
 
-\paragraph{Why not an LLM?} LANL entities are anonymized identifiers (U123, C456, P789), so a language model would have no semantic content to reason over. Its testable equivalent here is the structured triage above. Language models are promising for explaining a detected path to an analyst, which we leave to future work.
 
 \subsection{Validation on real attacks: loud and quiet adversaries}\label{sec:exp-redteam}
 \begin{table}[htbp]\centering\small
@@ -187,12 +186,24 @@ Method & detected & DPR & attributable & any crossing \\\midrule
 point (raw) & 9/12 & 0.69 & 12.9\,\% & 39.4\,\% \\
 point ($\lambda'$) & 8/12 & 0.69 & 7.6\,\% & 28.8\,\% \\
 user-CUSUM & 5/12 & 0.67 & 9.1\,\% & 25.0\,\% \\
+rare-edge path count$^{a}$ & 6/6 & 0.30 & 9.1\,\% & 95.5\,\% \\
 Path-GLR ($L=4$) & 11/12 & 0.60 & 21.2\,\% & 50.8\,\% \\
 Path-GLR ($L=8$) & \textbf{12/12} & \textbf{0.01} & \textbf{43.9\,\%} & \textbf{68.2\,\%} \\
-union (half budget each) & 11/12 & 0.30 & 32.6\,\% & -- \\
+union (half budget each) & 11/12 & 0.30 & 32.6\,\% & -- \\\midrule
+\multicolumn{5}{l}{\emph{Learned evidence trained on LANL injected chains only, transferred unchanged (30 settings)$^{b}$}} \\
+point (raw) & 0/30 & -- & 0.0\,\% & 7.3\,\% \\
+point ($\lambda'$) & 10/30 & 0.80 & 3.0\,\% & 6.1\,\% \\
+Path-GLR ($L=4$) & \textbf{30/30} & 0.60 & 20.9\,\% & 22.8\,\% \\
+Path-GLR ($L=8$) & \textbf{30/30} & 0.61 & 20.0\,\% & 20.6\,\% \\
 \bottomrule\end{tabular}\end{adjustbox}
+
+\smallskip\footnotesize $^{a}$ Rule-based baseline in the spirit of Latte and Hopper, one evidence variant (6 settings). $^{b}$ Evidence models of the five LANL benchmark seeds $\times$ 3 budgets $\times$ 2 warm-up lengths; only the benign re-centring $\mathbb{E}_0[e^{\lambda}]=1$ uses OpTC data.
 \end{table}
 
 \paragraph{Results} Table~\ref{tab:optc} summarizes the 12 settings. Path-GLR with $L=8$ detects the campaign in all of them. Its median first attributable alert comes after 1\,\% of the campaign's events; in half of the settings it fires within minutes of the first malicious process start. The point detectors need about 70\,\% of the campaign before their first attributable alert. Path-GLR covers more red-team user-days than the raw point detector in 9 of the 12 settings, ties in 2 and loses in 1, and alerts earlier in 10 of 12. The gain is larger with the sum-score e-value than with component e-values. With full warm-up and component e-values, Path-GLR is on par with the point detector at $B\ge 3$. The paths are long: $L=4$ is clearly weaker than $L=8$, as the campaign spans many hosts and identities.
+
+\paragraph{Rule-based path baseline} A detector that counts rare edges and credential switches along login paths, without calibration, in the spirit of Latte \citep{liu2018latte} and Hopper \citep{ho2021hopper}, also detects the campaign in all of its settings. It does so late (median DPR 0.30), and it covers only 9.1\,\% of the red-team user-days with attributable alerts: its alerts on the compromised accounts are dominated by their ordinary activity, which crosses the threshold on almost every red user-day (95.5\,\%) before the attack does. Calibrated evidence is what makes the path statistic early and specific.
+
+\paragraph{Does the learned evidence only learn the generator?} The learned evidence model is trained on injected chains, so on LANL it might exploit artefacts of our generator rather than properties of attacks. OpTC tests this directly, because its attack is real and was not produced by our generator. We apply the five evidence models trained on the LANL benchmark seeds to OpTC unchanged; only their benign offset is re-centred on OpTC benign days, which uses no attack data. With this evidence, Path-GLR detects the campaign in all 30 settings, and the point detector built from the very same evidence in 0 of 30 (raw) or 10 of 30 (self-normalized). The transferred model is less early than the label-free evidence fitted on OpTC itself (median DPR 0.61 vs.\ 0.01), which is expected after a change of network, logging pipeline and attacker. But what it learned on synthetic LANL chains does carry over to a real campaign, and the gain over point detection comes from path accumulation rather than from the evidence model.
 
 These results come from a single real campaign and should be read as a consistency check rather than as precise estimates. Each red-team user-day is 9\,\% of the user-day recall. Attributable recall is also not monotone in the budget, because several compromised accounts belong to active regular users whose benign activity may alert earlier on the same day. Still, they confirm the main finding on an independent dataset with a real, credential-switching intruder and no labels: accumulating weak evidence along identity paths finds the campaign earlier and more completely than per-event detection.

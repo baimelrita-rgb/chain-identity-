@@ -18,3 +18,8 @@ SolarWinds & 8 & 1 & \footnotesize T1569.002 $\to$ T1057 $\to$ T1482 $\to$ T1003
 Cobalt Kitty Campaign & 5 & 1 & \footnotesize T1053.005 $\to$ T1018 $\to$ T1016 $\to$ T1003.004 $\to$ T1550.003 \\
 \bottomrule\end{tabular}\end{adjustbox}
 \end{table}
+
+\section{Additional results}\label{app:extra}
+\paragraph{Go/no-go pilot} Under the isolated, attributable protocol, per-entity accumulation of point scores (decayed sums per account, source or destination) added no recall over the point detector: 0.3/9.5/36\,\% at $B=10/100/1000$. An oracle that knows each chain's path and sums its surprisal over an i.i.d.\ null shows 18--36\,\% headroom. Accumulation helps only if it is restricted to the right paths and calibrated per entity, which is what Path-GLR is designed to do.
+
+\paragraph{Why not an LLM?} LANL entities are anonymized identifiers (U123, C456, P789), so a language model would have no semantic content to reason over. Its testable equivalent here is the structured triage of Section~\ref{sec:exp-triage}. Language models are promising for explaining a detected path to an analyst, which we leave to future work.

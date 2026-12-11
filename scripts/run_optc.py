@@ -19,7 +19,9 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-from chainid.evidence import ComponentPValueEvidence, PValueEvidence
+import pickle
+
+from chainid.evidence import ComponentPValueEvidence, PValueEvidence, RareEdgeRuleEvidence
 from chainid.pathglr import NEVER, PATH, POINT, USER_CUSUM, Engine
 from chainid.point_detector import ProcRarityDetector, RarityDetector
 
@@ -31,7 +33,7 @@ REF, VAL, TEST = ((4, 5), (6, 7), (8, 10)) if FIRST <= 3 else ((5, 5), (6, 7), (
 TAG = "" if FIRST == 1 else f"_from{FIRST}"
 BUDGETS = [1, 3, 10]
 SCORES = {"auth": "scores", "proc": "proc_scores"}
-COLS = {"auth": "time, src_user u, src_host a, dst_host b, dst_user du, s_uh, s_sd, s_ctx, s_time, s_fan, score",
+COLS = {"auth": "time, src_user u, src_host a, dst_host b, dst_user du, s_uh, s_sd, s_ctx, s_time, s_fan, remote, cred_switch, score",
         "proc": "time, \"user\" u, host a, host b, \"user\" du, s_hp, s_up, s_uh, s_time, score"}
 
 
@@ -61,8 +63,18 @@ def load_day(c, kind, d):
     return c.execute(f"select {COLS[kind]} from '{OPTC}/{SCORES[kind]}/day={d:02d}.parquet'").df()
 
 
-def evidence(c, comp: bool):
-    em = ComponentPValueEvidence(0.5) if comp else PValueEvidence(0.5)
+def evidence(c, name: str):
+    """pcalc / pcal: label-free e-values; rule: rare-edge path baseline; learned<s>: the evidence model trained on
+    LANL benchmark seed s (injected chains only), transferred unchanged and re-centred on OpTC benign days."""
+    if name.startswith("learned"):
+        em = pickle.load(open(f"runs/evidence_seed{name[7:]}.pkl", "rb"))
+        for kind in SCORES:
+            ref = pd.concat([load_day(c, kind, d) for d in range(REF[0], REF[1] + 1)])
+            em.norm[kind] = 0.0
+            em.normalize(kind, ref)
+        return em
+    comp = name in ("pcalc", "rule")
+    em = RareEdgeRuleEvidence() if name == "rule" else (ComponentPValueEvidence(0.5) if comp else PValueEvidence(0.5))
     for kind in SCORES:
         ref = pd.concat([load_day(c, kind, d) for d in range(REF[0], REF[1] + 1)])
         em.fit_benign(kind, ref if comp else ref.score.to_numpy())
@@ -140,7 +152,7 @@ def main():
         return out, ev
 
     def run(cfg, arr, n_ev, hs=()):
-        e = Engine(nn, nu, 12, 1, n_ev, hs=hs, mode=cfg["mode"], alpha=0.0, beta=float(np.log(3)),
+        e = Engine(nn, nu, 12, 1, n_ev, hs=hs, mode=cfg["mode"], alpha=0.0, beta=cfg.get("beta", float(np.log(3))),
                    selfnorm=cfg.get("selfnorm", True), max_hops=cfg.get("L", 8), horizon_days=10.0)
         for d in DAYS:
             z = arr[d]
@@ -148,14 +160,18 @@ def main():
         return e
 
     configs = [{"name": "point raw", "mode": POINT, "selfnorm": False},
+               {"name": "rare-edge path count", "mode": PATH, "L": 8, "selfnorm": False, "beta": 0.0},
                {"name": "point(lam')", "mode": POINT},
                {"name": "user-CUSUM(lam')", "mode": USER_CUSUM},
                {"name": "path-GLR L=8", "mode": PATH, "L": 8},
                {"name": "path-GLR L=4", "mode": PATH, "L": 4}]
     allB = BUDGETS + [f"{b}eq" for b in BUDGETS]
     rows, half = [], {}
-    for ev_name in ("pcalc", "pcal"):
-        em = evidence(c, ev_name == "pcalc")
+    only = os.environ.get("OPTC_CONFIGS", "")
+    if only:
+        configs = [g for g in configs if g["name"] in only.split(",")]
+    for ev_name in os.environ.get("OPTC_EVIDENCE", "pcalc,pcal").split(","):
+        em = evidence(c, ev_name)
         arr, ev = arrays(em)
         t_start = int(ev.t.min())
         ud = ev.groupby(["u", "d"]).size().index
@@ -189,6 +205,8 @@ def main():
                 [e2.first_alert[ev.u.to_numpy(), ev.d.to_numpy(), k0 + j] > ev.t.to_numpy() for j in range(len(BUDGETS))])
             rows.append(r)
             log(ev_name, cfg["name"], {k: v for k, v in r.items() if k.startswith(("detected", "hours", "userday"))})
+        if (ev_name, "point raw") not in half or (ev_name, "path-GLR L=8") not in half:
+            continue
         A, P = half[(ev_name, "point raw")], half[(ev_name, "path-GLR L=8")]
         r = {"evidence": ev_name, "config": "union[point raw + path-GLR L=8]"}
         for j, B in enumerate(BUDGETS):
@@ -202,9 +220,9 @@ def main():
         log(ev_name, r)
     res = {"n_users": nu, "n_hosts": len(hosts), "n_red_events": len(ev), "n_red_userdays": len(ud),
            "red_userdays": [list(map(str, (users[u], d))) for u, d in ud], "rows": rows}
-    Path(f"runs/optc{TAG}.json").write_text(json.dumps(res, indent=1, default=float))
+    Path(f"runs/optc{TAG}{os.environ.get('OPTC_OUT', '')}.json").write_text(json.dumps(res, indent=1, default=float))
     df = pd.DataFrame(rows)
-    df.to_csv(f"runs/optc{TAG}.csv", index=False)
+    df.to_csv(f"runs/optc{TAG}{os.environ.get('OPTC_OUT', '')}.csv", index=False)
     pd.set_option("display.width", 250)
     cols = ["evidence", "config"] + [f"userday_recall@{B}" for B in allB] + [f"dpr@{B}" for B in allB]
     print(df[[c for c in cols if c in df]].to_string(index=False))

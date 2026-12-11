@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from chainid.evidence import FEATURES, ComponentPValueEvidence, EvidenceModel, PValueEvidence
+from chainid.evidence import FEATURES, ComponentPValueEvidence, EvidenceModel, PValueEvidence, RareEdgeRuleEvidence
 from chainid.metrics import ChainResult, summarize
 from chainid.pathglr import PATH, POINT, USER_CUSUM, Engine
 
@@ -59,7 +59,7 @@ def files(kind, a, b):
 
 
 def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[EvidenceModel, dict]:
-    if EVIDENCE[0] in ("pcal", "pcalc"):
+    if EVIDENCE[0] in ("pcal", "pcalc", "rule"):
         return pcal_evidence(links, seed, n_neg)
     em, diag, c = EvidenceModel(seed), {}, con()
     (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
@@ -90,11 +90,12 @@ def train_evidence(links: pd.DataFrame, seed: int, n_neg: int) -> tuple[Evidence
 def pcal_evidence(links: pd.DataFrame, seed: int, n_ref: int):
     """Label-free evidence: benign reference = point-detector scores of a sample of train-day events."""
     from sklearn.metrics import roc_auc_score
-    comp = EVIDENCE[0] == "pcalc"
-    em, diag, c = (ComponentPValueEvidence(0.5) if comp else PValueEvidence(0.5)), {}, con()
+    comp = EVIDENCE[0] in ("pcalc", "rule")
+    em = RareEdgeRuleEvidence() if EVIDENCE[0] == "rule" else (ComponentPValueEvidence(0.5) if comp else PValueEvidence(0.5))
+    diag, c = {}, con()
     (ta, tb), (va, vb) = SPLITS["train"], SPLITS["val"]
     for kind in KINDS:
-        cols = ", ".join(ComponentPValueEvidence.COMPONENTS[kind]) if comp else "score"
+        cols = ", ".join(ComponentPValueEvidence.COMPONENTS[kind] + (["cred_switch"] if kind == "auth" else [])) if comp else "score"
         ref = c.execute(f"select {cols} from read_parquet({files(kind, ta, tb)}) "
                         f"using sample {n_ref} rows (reservoir, {seed})").df()
         em.fit_benign(kind, ref if comp else ref.score.to_numpy())
@@ -332,7 +333,7 @@ def main():
     ap.add_argument("--only", default="", help="comma-separated substrings of config names to run")
     ap.add_argument("--tag", default="", help="suffix of the output files")
     ap.add_argument("--kinds", default="auth,proc", help="streams fed to the engine, e.g. 'auth'")
-    ap.add_argument("--evidence", default="learned", choices=["learned", "pcal", "pcalc"])
+    ap.add_argument("--evidence", default="learned", choices=["learned", "pcal", "pcalc", "rule"])
     ap.add_argument("--cache", default="", help="override the day-cache directory")
     ap.add_argument("--break-p", type=float, default=0.0, help="adaptive adversary: path-break probability")
     args = ap.parse_args()
@@ -355,6 +356,7 @@ def main():
     lg3 = float(np.log(3))
     configs = [
         {"name": "point(lam raw)", "mode": POINT, "selfnorm": False},
+        {"name": "rare-edge path count", "mode": PATH, "alpha": 0.0, "beta": 0.0, "selfnorm": False},
         {"name": "point(lam')", "mode": POINT},
         {"name": "user-CUSUM(lam')", "mode": USER_CUSUM},
         {"name": "path-GLR no branching cost (a=0)", "mode": PATH, "alpha": 0.0, "beta": lg3},
