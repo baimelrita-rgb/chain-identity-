@@ -1,0 +1,25 @@
+\documentclass[11pt]{letter}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[margin=2.5cm]{geometry}\usepackage{xurl}
+\signature{Margarita Baimel Lerman\\(on behalf of all authors)}
+\address{Margarita Baimel Lerman\\Tallinn University of Technology (TalTech)\\Tallinn, Estonia\\baimelrita@gmail.com}
+\begin{document}
+\begin{letter}{The Editor-in-Chief\\Journal of Information Security and Applications}
+\opening{Dear Editor,}
+
+We are pleased to submit our manuscript, \emph{``Below the Threshold: Path-Structured Evidence Accumulation for Detecting Quiet, Multi-Day Identity Attack Chains''}, for consideration as a research article in the \emph{Journal of Information Security and Applications}.
+
+\textbf{Problem.} Attackers who hold valid credentials often move through an organisation slowly, over several days, with logons and process starts that each look unremarkable. Every single event stays below the alert threshold, so per-event detectors miss the attack even when the full chain is clearly abnormal. This gap matters in practice: security teams can only investigate a small number of alerts per day.
+
+\textbf{Contribution.} We cast detection of such quiet chains as a sequential test over time-ordered paths in the identity graph and propose \emph{Path-GLR}, a statistic that accumulates weak evidence along paths linked by shared identities and hosts. It runs in time linear in the path length per event and keeps the benign alert rate under control through a self-normalisation step and a label-free evidence variant that needs no attack data for calibration. We also release a replay-based benchmark that injects ATT\&CK-grounded chains into the LANL data, an evaluation protocol in which every alert can be traced to a specific chain, and the Detection Progress Ratio (DPR), which measures how early in a chain the first alert fires.
+
+\textbf{Practical validation.} At a fixed budget of ten alerting user-days per day, Path-GLR detects 27\% of quiet chains on LANL, against 3\% for a calibrated point detector and below 0.2\% for temporal-graph detectors, and it keeps a five- to sevenfold gain on unseen attack templates. On the real multi-day DARPA OpTC campaign, the label-free variant detects the campaign in all 12 settings and raises its first alert after a median 1\% of the campaign's events, against about 70\% for point detection. Evidence learned only on LANL transfers to OpTC unchanged. The method uses standard Windows authentication and process events, handles about 450,000 events per second on one core, and produces alerts explained by the path that triggered them. We believe this applied focus fits the journal's scope.
+
+The code needed to reproduce all results is publicly available at \url{https://github.com/baimelrita-rgb/chain-identity-}, and both datasets are public.
+
+This manuscript is original, has not been published before, and is not under consideration by any other journal. All authors have approved the manuscript and agree with its submission. The authors declare no competing interests, and the work received no specific funding. The use of generative AI tools is disclosed in the manuscript as the journal requires.
+
+Thank you for your time and consideration.
+
+\closing{Sincerely,}
+\end{letter}
+\end{document}

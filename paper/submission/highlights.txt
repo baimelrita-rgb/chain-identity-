@@ -1,0 +1,6 @@
+Highlights
+• Quiet multi-day identity attack chains evade per-event detectors.
+• Path-GLR accumulates sub-threshold evidence along identity-linked paths.
+• Self-normalized, label-free evidence keeps benign alert rates controlled.
+• ATT&CK-grounded LANL benchmark with realism tests and the DPR metric.
+• Detects real DARPA OpTC campaign after a median 1% of its events.
