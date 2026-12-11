@@ -1,0 +1,65 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F7F5F0;--ink:#1B1F2A;--muted:#5B6170;--step:#8FA3BF;--chain:#E0572B;--card:#FFFFFF;--line:#D9D5CC}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1080px;height:1350px;background:var(--bg);font-family:Heebo,sans-serif;color:var(--ink);padding:60px 72px 52px;display:flex;flex-direction:column}
+.tag{display:inline-block;align-self:flex-start;background:var(--ink);color:#fff;font-weight:500;font-size:24px;padding:8px 22px;border-radius:40px}
+h1{font-size:72px;font-weight:800;line-height:1.08;margin-top:24px;letter-spacing:-1px}
+h1 span{color:var(--chain)}
+.sub{font-size:32px;color:var(--muted);margin-top:18px;line-height:1.35}
+.chart{background:var(--card);border-radius:28px;margin-top:32px;padding:28px 32px 18px;box-shadow:0 2px 0 var(--line)}
+.legend{display:flex;gap:36px;font-size:24px;color:var(--ink);margin-bottom:6px}
+.legend i{display:inline-block;vertical-align:middle;margin-left:10px}
+.note{font-size:19px;color:var(--muted);text-align:left;margin-top:2px}
+.stats{display:flex;gap:28px;margin-top:26px}
+.card{flex:1;background:var(--card);border-radius:28px;padding:26px 30px;box-shadow:0 2px 0 var(--line)}
+.big{font-size:72px;font-weight:800;line-height:1}
+.big small{font-size:34px;font-weight:700;color:var(--muted)}
+.card p{font-size:24px;line-height:1.35;margin-top:14px;color:var(--ink)}
+.foot{margin-top:auto;padding-top:20px;display:flex;justify-content:space-between;align-items:flex-end;font-size:24px;color:var(--muted)}
+.foot b{color:var(--ink);font-weight:700}
+</style></head><body>
+<div class="tag">מחקר חדש · נשלח לכתב עת</div>
+<h1>איך תופסים תוקף<br>שזז <span>לאט</span>?</h1>
+<div class="sub">כל צעד לבד נראה תמים. כל הסיפור ביחד, ממש לא.</div>
+<div class="chart">
+ <div class="legend">
+  <div><i style="width:22px;height:22px;background:var(--step);border-radius:4px"></i>כמה חשוד כל צעד לבד</div>
+  <div><i style="width:34px;height:4px;background:var(--chain);border-radius:2px"></i>כמה חשודה כל השרשרת</div>
+ </div>
+ <svg width="952" height="450" viewBox="0 0 952 450" style="direction:ltr;font-family:Heebo">
+  <!-- scale: y=0 -> 390, y=8 -> 30 ; 45px per unit -->
+  <line x1="40" y1="390" x2="930" y2="390" stroke="#C9C4B8" stroke-width="2"/>
+  <!-- threshold 6 -> y=120 -->
+  <line x1="40" y1="120" x2="930" y2="120" stroke="#1B1F2A" stroke-width="2" stroke-dasharray="10 8"/>
+  <text x="926" y="106" text-anchor="start" font-size="24" font-weight="700" fill="#1B1F2A" direction="rtl">סף ההתראה</text>
+  <g fill="#8FA3BF">
+   <rect x="95"  y="273" width="70" height="117" rx="6"/>
+   <rect x="270" y="259" width="70" height="131" rx="6"/>
+   <rect x="445" y="268" width="70" height="122" rx="6"/>
+   <rect x="620" y="250" width="70" height="140" rx="6"/>
+   <rect x="795" y="264" width="70" height="126" rx="6"/>
+  </g>
+  <!-- cumulative 2.6,3.9,5.0,6.4,7.6 -->
+  <polyline points="130,273 305,215 480,165 655,102 830,48" fill="none" stroke="#E0572B" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="#E0572B" stroke="#fff" stroke-width="4">
+   <circle cx="130" cy="273" r="11"/><circle cx="305" cy="215" r="11"/><circle cx="480" cy="165" r="11"/><circle cx="830" cy="48" r="11"/>
+   <circle cx="655" cy="102" r="17"/>
+  </g>
+  <g transform="translate(655,102)">
+   <rect x="-215" y="-62" width="180" height="46" rx="23" fill="#E0572B"/>
+   <text x="-125" y="-31" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" direction="rtl">🚨 התראה!</text>
+  </g>
+  <g font-size="24" fill="#5B6170" text-anchor="middle" direction="rtl">
+   <text x="130" y="425">יום 1</text><text x="305" y="425">יום 2</text><text x="480" y="425">יום 3</text><text x="655" y="425">יום 4</text><text x="830" y="425">יום 5</text>
+  </g>
+ </svg>
+ <div class="note">איור להמחשה</div>
+</div>
+<div class="stats">
+ <div class="card"><div class="big">×9</div><p>יותר מתקפות שקטות נתפסו לעומת UBA, עם אותה כמות התראות ביום</p></div>
+ <div class="card"><div class="big">1% <small>מול</small> 70%</div><p>במתקפה אמיתית: אחרי כמה מצעדי התוקף הגיעה ההתראה הראשונה (אצלנו מול UBA)</p></div>
+</div>
+<div class="foot"><div><b>הרעיון:</b> לא לשאול "האם הצעד חשוד?" אלא "האם הסיפור חשוד?"</div></div>
+</body></html>
