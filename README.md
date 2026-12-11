@@ -21,3 +21,15 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # add ,graph for to
 .venv/bin/pytest -q
 ```
 Raw data goes under `data/` (git-ignored; see `docs/DATASETS.md` for download sources and licences).
+
+## Paper and reproduction
+The manuscript (LaTeX, Elsevier `elsarticle`, prepared for *Computers & Security*) is in [`paper/`](paper): `main.tex`, `sections/`, `highlights.tex`. Build with `latexmk -pdf main.tex`.
+
+Main pipeline (each script writes its results to `runs/`):
+1. `scripts/download_lanl.py`, `scripts/prepare_lanl.py` — LANL 2015 to per-day parquet.
+2. `scripts/build_benchmark.py` — replay-based ATT&CK chain injection (templates in `templates/`).
+3. `scripts/calibrate_point_detector.py` — point detector and its benign calibration.
+4. `scripts/run_pathglr.py` — Path-GLR, ablations (`run_ablations.sh`), adaptive adversary (`run_adaptive.sh`, `--break-p`).
+5. `scripts/run_euler.py`, `run_tgn.py`, `run_aggregation_baselines.py` — baselines.
+6. `scripts/optc_extract.py`, `prepare_optc.py`, `run_optc.py` — DARPA OpTC validation.
+7. `scripts/summarize_seeds.py` — mean and CI over the five benchmark seeds.

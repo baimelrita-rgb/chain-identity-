@@ -4,6 +4,7 @@
 \usepackage{graphicx}
 \usepackage{pgfplots}\pgfplotsset{compat=1.18}\usepgfplotslibrary{groupplots}
 \usepackage{xcolor}
+\usepackage[switch]{lineno}\linenumbers % line numbers for review
 \usepackage[hidelinks]{hyperref}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newtheorem{proposition}{Proposition}
@@ -15,7 +16,13 @@
 \begin{frontmatter}
 \title{Below the Threshold: Path-Structured Evidence Accumulation for Detecting Quiet, Multi-Day Identity Attack Chains}
 
-\author{\todo{authors}}
+\author[aff1]{Margarita Baimel-Lerman\corref{cor1}}
+% \ead{...}  % TODO: corresponding e-mail
+\author[aff2]{Eduard Petlenko}
+\author[aff2]{Dmitry Vaimel}
+\cortext[cor1]{Corresponding author.}
+\affiliation[aff1]{organization={\todo{affiliation}}}
+\affiliation[aff2]{organization={\todo{affiliation}}}
 
 \begin{abstract}
 \input{sections/abstract}
